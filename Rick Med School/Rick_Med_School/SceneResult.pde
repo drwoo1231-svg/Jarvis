@@ -99,7 +99,7 @@ class ResultScene extends Scene {
     for (Question q : quiz.missed) {
       String qt = q.q, at = "-> " + q.answerText();
       float h1 = textBlockHeight(qt, pw - 48, 20), h2 = textBlockHeight(at, pw - 48, 20);
-      if (cy + h1 + h2 > py + ph - (quiz.review ? 96 : 40)) {
+      if (cy + h1 + h2 > py + ph - (quiz.review ? 112 : 40)) {
         fill(C_DIM);
         text("... and " + (quiz.missed.size() - shown) + " more in your REVIEW pile", px + 24, cy);
         break;
@@ -115,7 +115,7 @@ class ResultScene extends Scene {
       fill(C_DIM);
       float ry = quiz.missed.isEmpty() ? cy : py + ph - 70;
       textBlock("Out of the pile for good: " + quiz.cleared + ".  Moved up a box: " + quiz.climbing
-        + " (one more right answer in a later review and they're gone).", px + 24, ry, pw - 48, 28);
+        + (quiz.climbing > 0 ? " (one more right answer in a later review and they're gone)." : "."), px + 24, ry, pw - 48, 28);
     } else if (quiz.missed.isEmpty()) {
       textFont(fBody);
       fill(C_DIM);

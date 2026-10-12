@@ -35,8 +35,11 @@ for t in tabs:
     body.append("// " + "=" * 70 + "\n// TAB: " + t + "\n// " + "=" * 70 + "\n" + "\n".join(kept).strip() + "\n")
 
 header = """// RICK MED SCHOOL - single-file edition (generated from the tabbed sketch by
-// tools/make_single_file.py). Paste this whole file into an empty Processing
-// 4.5.6 sketch (Java mode) and press Run. No libraries, no data folder.
+// tools/make_single_file.py). Open this file in Processing 4.5.6 (File > Open,
+// Java mode) and press Run. No libraries, no data folder. Progress is saved next
+// to this file in rick_med_progress.json. If you paste the code into a new sketch
+// instead, use File > Save first: unsaved sketches live in a temporary folder and
+// their progress is gone the next time Processing starts.
 """
 os.makedirs(DST_DIR, exist_ok=True)
 with open(DST, "w", encoding="utf-8") as f:

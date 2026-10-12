@@ -22,7 +22,8 @@ class IntroScene extends Scene {
   void enter() {
     rick.drunkMode = true;
     rick.dock = DOCK_POINT;
-    rick.boxW = 560;
+    rick.boxW = 500;
+    rick.boxSide = 1;           // box stays on his right: no side-flipping as he sways, chalkboard stays visible
   }
 
   void update(float dt) {
@@ -67,7 +68,7 @@ class IntroScene extends Scene {
     // burp gas
     if (rick.burping() && frameCount % 2 == 0) {
       float mx = rx + 18 + sin(sway) * 300, my = ry - 300;
-      gas.add(new float[] { mx, my, random(30, 140), random(-90, -20), 1.4, random(18, 40) });
+      gas.add(new float[] { mx, my, random(-50, 30), random(-110, -50), 1.4, random(18, 40) });
     }
     for (int i = gas.size() - 1; i >= 0; i--) {
       float[] g = gas.get(i);
@@ -90,7 +91,6 @@ class IntroScene extends Scene {
 
   void finish() {
     leaving = true;
-    rick.drunkMode = false;
     go(new DifficultyScene());
   }
 
@@ -119,7 +119,7 @@ class IntroScene extends Scene {
       textAlign(CENTER, CENTER);
       fill(#9BE36A, 255 * (1 - k));
       pushMatrix();
-      translate(rx + 150, ry - 380 - k * 40);
+      translate(rx - 40, ry - 470 - k * 30);       // above his head, clear of the speech box
       rotate(-0.15);
       scale(0.8 + k * 0.4);
       text("BUUURP", 0, 0);

@@ -36,7 +36,7 @@ class LessonScene extends Scene {
     view.marks.clear();
     view.pulse = l.part != null && l.part.length() > 0 ? l.part : null;
     view.hoverOn = true;
-    rick.say(idx == 0 && l.rick.length() < 60 ? pick(LESSON_START) + " " + l.rick : l.rick);
+    rick.say(l.rick);
     sfx.play(sfx.blip, 0.6);
   }
 
@@ -47,6 +47,8 @@ class LessonScene extends Scene {
       if (b.id.equals("prev")) b.label = idx > 0 ? "< BACK" : "< TOPICS";
       if (b.id.equals("next")) b.label = idx >= lv.lessons.size() - 1 ? "QUIZ TIME >" : "NEXT >";
     }
+    // the lesson quip (often the mnemonic) stays up while its card is on screen
+    if (rick.showing && rick.dock == DOCK_CORNER && rick.done()) rick.age = min(rick.age, rick.lifeTime() - 0.5);
     rick.idleCheck();
   }
 
@@ -61,8 +63,8 @@ class LessonScene extends Scene {
     if (view.d != null) {
       view.draw();
       Part p = view.pulse != null ? view.d.part(view.pulse) : null;
-      if (p != null) view.tag(p, partName(view.d.id, p.id), C_GOLD);
-      if (view.hover != null && view.hover != p) view.tag(view.hover, partName(view.d.id, view.hover.id), C_BLUE);
+      float[] goldTag = p != null ? view.tag(p, partName(view.d.id, p.id), C_GOLD) : null;
+      if (view.hover != null && view.hover != p) view.tag(view.hover, partName(view.d.id, view.hover.id), C_BLUE, goldTag);
       textFont(fSmall);
       fill(C_DIM);
       textAlign(LEFT, TOP);

@@ -5,7 +5,7 @@
 final int DOCK_CORNER = 0, DOCK_POINT = 1, DOCK_HIDDEN = 2;   // HIDDEN: a scene draws the text itself
 
 class Rick {
-  PImage face, faceTalk, drunk, drunkTalk, burpFace;
+  HashMap<String, PImage> faces = new HashMap<String, PImage>();
   String text = "";
   float age;                     // seconds since the line started
   float cps = 42;                // typewriter speed (characters per second)
@@ -18,15 +18,18 @@ class Rick {
   int dock = DOCK_CORNER;
   float px, py;                  // DOCK_POINT: the point the tail points at (e.g. his mouth)
   float boxW = 540;
+  int boxSide;                   // DOCK_POINT: 1 = box right of the point, -1 = left, 0 = whichever fits
   int lastInputMs;
   int idleCount;
 
   Rick() {
-    face = makeRickFace(false, false, false);
-    faceTalk = makeRickFace(true, false, false);
-    drunk = makeRickFace(false, true, false);
-    drunkTalk = makeRickFace(true, true, false);
-    burpFace = makeRickFace(true, true, true);
+    for (int px : new int[] { 158, 88 }) {             // the corner portrait and the quiz-panel avatar
+      faceAt(px, false, false, false);
+      faceAt(px, true, false, false);
+      faceAt(px, false, true, false);
+      faceAt(px, true, true, false);
+      faceAt(px, true, true, true);
+    }
     lastInputMs = millis();
   }
 
@@ -39,6 +42,10 @@ class Rick {
 
   void quiet() {
     showing = false;
+  }
+
+  float lifeTime() {
+    return text.length() / cps + 7 + text.length() / 25.0;
   }
 
   int typed() {
@@ -84,7 +91,7 @@ class Rick {
     int before = typed();
     age += dt;
     // corner box: let it go once he's said it and you've had time to read it
-    if (dock == DOCK_CORNER && age > text.length() / cps + 7 + text.length() / 25.0) showing = false;
+    if (dock == DOCK_CORNER && age > lifeTime()) showing = false;
     int now = typed();
     // sounds as the text appears: a soft blip per word, a real burp at *burp*
     for (int i = max(before, lastSoundChar + 1); i < now; i++) {
@@ -107,11 +114,20 @@ class Rick {
     }
   }
 
-  PImage currentFace() {
-    if (burping()) return burpFace;
-    boolean t = talking();
-    if (drunkMode) return t ? drunkTalk : drunk;
-    return t ? faceTalk : face;
+  PImage faceAt(int px, boolean talk, boolean drunk, boolean burp) {
+    String k = px + (talk ? "t" : "") + (drunk ? "d" : "") + (burp ? "b" : "");
+    PImage img = faces.get(k);
+    if (img == null) {
+      img = makeRickFace(px, talk, drunk, burp);
+      faces.put(k, img);
+    }
+    return img;
+  }
+
+  // the current face, pre-rendered at px x px so it is drawn 1:1 (sharp, no per-frame resampling)
+  PImage currentFace(int px) {
+    if (burping()) return faceAt(px, true, true, true);
+    return faceAt(px, talking(), drunkMode, false);
   }
 
   // ---------------------------------------------------------------- the speech box
@@ -119,6 +135,7 @@ class Rick {
     if (!showing || dock == DOCK_HIDDEN) return;
     float pop = min(1, age / 0.18);
     pop = 1 - pow(1 - pop, 3);
+    if (dock == DOCK_CORNER) pop *= constrain((lifeTime() - age) / 0.3, 0, 1);   // shrink away instead of vanishing
     textFont(fRick);
     String shown = text.substring(0, typed());
     ArrayList<String> lines = wrapText(text, boxW - 44);       // wrap the full line so words don't jump
@@ -129,7 +146,7 @@ class Rick {
       float cx = W - 102, cy = H - 104;
       // portrait
       pushMatrix();
-      translate(cx, cy + sin(T * 3) * 2);
+      translate(cx, cy + round(sin(T * 3) * 2));     // whole pixels keep the portrait blit 1:1
       scale(pop);
       noStroke();
       fill(0, 120);
@@ -139,7 +156,7 @@ class Rick {
       strokeWeight(3);
       ellipse(0, 0, 166, 166);
       imageMode(CENTER);
-      image(currentFace(), 0, 4, 158, 158);
+      image(currentFace(158), 0, 4);
       imageMode(CORNER);
       popMatrix();
       bx = cx - 100 - w;
@@ -150,8 +167,8 @@ class Rick {
       // beside the point (his mouth), on whichever side has room
       tx = px;
       ty = py;
-      bx = px + 80;
-      if (bx + w > W - 16) bx = px - 80 - w;
+      boolean right = boxSide > 0 || (boxSide == 0 && px + 80 + w <= W - 16);
+      bx = constrain(right ? px + 80 : px - 80 - w, 16, W - 16 - w);   // never off-screen
       by = constrain(py - h * 0.7, 12, H - h - 12);
     }
     boolean tailRight = tx > bx + w / 2;
@@ -251,10 +268,24 @@ class Rick {
     fill(#F1D6BA);
     ellipse(-1, 104, 22, 24);
     popMatrix();
+    // head (before the flask arm, so the flask can come up to his mouth)
+    pushMatrix();
+    translate(0, -250);
+    rotate(tilt);
+    // the head as vectors: crisp at any angle and density, no rotated-image resampling
+    float hs = 1.15;
+    translate(-128 * hs, -236 * hs);
+    scale(hs);
+    translate(128, 232);
+    scale(1.02);
+    boolean b = burping();
+    drawRickHead(g, b || talking(), b || drunkMode, b);
+    popMatrix();
     // right arm with the flask
     pushMatrix();
     translate(50, -240);
-    rotate(-0.12 - flask * 2.2 + swing * 0.5);
+    rotate(-0.12 + flask * 2.45 + swing * 0.5 * (1 - flask));
+    scale(1, 1 - flask * 0.45);              // elbow bends: hand comes up to the mouth
     fill(#F4F7FA);
     quad(-12, 0, 12, 0, 12, 96, -10, 96);
     fill(#F1D6BA);
@@ -262,7 +293,8 @@ class Rick {
     // flask
     pushMatrix();
     translate(4, 112);
-    rotate(flask * 2.0);
+    scale(1, 1 / (1 - flask * 0.45));
+    rotate(flask * 0.9);
     fill(#B9C2CC);
     rect(-11, -14, 22, 30, 6);
     fill(#8C96A3);
@@ -273,14 +305,6 @@ class Rick {
     stroke(#1E1C28);
     popMatrix();
     popMatrix();
-    // head
-    pushMatrix();
-    translate(0, -250);
-    rotate(tilt);
-    imageMode(CORNER);
-    float hs = 1.15;
-    image(currentFace(), -128 * hs, -236 * hs, 256 * hs, 256 * hs);
-    popMatrix();
     popMatrix();
   }
 }
@@ -289,10 +313,11 @@ class Rick {
 // Rick's head, drawn with shapes (same design as A Piece Of Cake / Portal Lab),
 // plus drunk eyelids and a burp mouth.
 
-PImage makeRickFace(boolean talking, boolean drunk, boolean burp) {
-  PGraphics g = createGraphics(256, 256);
+PImage makeRickFace(int px, boolean talking, boolean drunk, boolean burp) {
+  PGraphics g = createGraphics(px, px);
   g.beginDraw();
   g.clear();
+  g.scale(px / 256.0);
   g.translate(128, 232);
   g.scale(1.02);
   g.strokeJoin(ROUND);

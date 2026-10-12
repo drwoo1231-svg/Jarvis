@@ -48,8 +48,8 @@ class ExploreScene extends Scene {
       b.font = fSmall;
     }
     button("back", "< BACK", 24, 652, 126, 52).key("B");
-    button("labels", "LABELS (L)", 162, 652, 196, 52).key("L").colour(C_GOLD);
-    button("drill", "QUIZ ME (Q)", 370, 652, 196, 52).key("Q").colour(C_GREEN);
+    button("labels", "LABELS: OFF", 162, 652, 196, 52).key("L").colour(C_GOLD);
+    button("drill", "QUIZ ME", 370, 652, 196, 52).key("Q").colour(C_GREEN);
     select(diaId);
   }
 
@@ -78,7 +78,7 @@ class ExploreScene extends Scene {
     infoT += dt;
     for (Button b : buttons) {
       if (b.id.startsWith("dia:")) b.col = b.id.equals("dia:" + diaId) ? C_GREEN : C_BLUE;
-      if (b.id.equals("labels")) b.label = view.labelsOn ? "LABELS: ON (L)" : "LABELS: OFF (L)";
+      if (b.id.equals("labels")) b.label = view.labelsOn ? "LABELS: ON" : "LABELS: OFF";
     }
     rick.idleCheck();
   }
@@ -119,11 +119,9 @@ class ExploreScene extends Scene {
     textFont(fSmall);
     fill(#DCE6F8);
     if (pi != null) {
-      textFont(fBody);
-      textSize(18);
+      textFont(fInfo);
       cy += textBlock(pi.desc, x + 20, cy, w - 40, 24) + 14;
-      textFont(fRick);
-      textSize(17);
+      textFont(fInfoRick);
       fill(#9BE36A);
       textBlock("RICK: " + pi.rick, x + 20, cy, w - 40, 22);
     } else {

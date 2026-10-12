@@ -317,15 +317,9 @@ class QuizScene extends Scene {
     }
     if (answered) {
       Part ans = view.d.part(q.part);
-      if (clicked != null && clicked != ans) {
-        // a neighbouring part's tag would sit under the answer's, so drop it below
-        boolean near = false;
-        if (ans != null) {
-          float[] a1 = ans.anchorPt(), a2 = clicked.anchorPt();
-          near = abs(a1[1] - a2[1]) * view.s() < 44 && abs(a1[0] - a2[0]) * view.s() < 220;
-        }
-        view.tag(clicked, partName(q.diagram, clicked.id), C_RED, near);
-      }
+      // the wrong part's tag keeps clear of the answer's tag
+      float[] ansTag = ans != null ? view.tagBox(ans, partName(q.diagram, q.part), false) : null;
+      if (clicked != null && clicked != ans) view.tag(clicked, partName(q.diagram, clicked.id), C_RED, ansTag);
       if (ans != null) view.tag(ans, partName(q.diagram, q.part), C_GREEN);
     }
     textFont(fSmall);
@@ -390,7 +384,7 @@ class QuizScene extends Scene {
     strokeWeight(2);
     ellipse(x + 50, cy + 26, 52, 52);
     imageMode(CENTER);
-    image(rick.currentFace(), x + 50, cy + 28, 50, 50);
+    image(rick.currentFace(88), x + 50, cy + 12);    // face fills the disc; the hair may poke out
     imageMode(CORNER);
     textFont(fRickSmall);
     ArrayList<String> rl = wrapText("RICK: " + rick.text, w - 120);

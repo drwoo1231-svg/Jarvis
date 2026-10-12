@@ -543,7 +543,7 @@
        "part": "postcentral_gyrus",
        "q": "Click the primary somatosensory cortex.",
        "explain": "The primary somatosensory cortex is the postcentral gyrus, just behind the central sulcus in the parietal lobe. It maps touch, pain, temperature and position from the opposite side of the body.",
-       "rick": "Behind the central sulcus. Where you feel things. Like shame, hopefully, if you clicked the wrong gyrus."
+       "rick": "Behind the central sulcus. Where you feel things. Like pride. Briefly. Don't get used to it."
       }
      ]
     },
@@ -895,7 +895,7 @@
        "part": "pituitary",
        "q": "Click the pituitary gland.",
        "explain": "The pituitary hangs below the brain, just beneath the hypothalamus, in a bony pocket of the skull. It controls many other glands.",
-       "rick": "Little pea under the brain. Clicked the whole brain? Close, but no *burp* Szechuan sauce for you."
+       "rick": "Little pea hanging under the brain. You found it. Here's your *burp* imaginary Szechuan sauce."
       },
       {
        "id": "hormones-1-10",

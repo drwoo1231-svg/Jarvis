@@ -37,12 +37,6 @@ void loadTopicHovers() {
   TOPIC_HOVER.put("immune", new String[] { "The immune system. A tiny army that occasionally shoots its own guys." });
 }
 
-final String[] LESSON_START = {
-  "Lesson time. Read the board. I'll be over here. Drinking.",
-  "Okay, listen up, this is the part where you learn stuff.",
-  "Pay attention. There's a quiz, and I WILL judge you."
-};
-
 final String[] QUIZ_START = {
   "Quiz time! Let's see if anything stuck in there.",
   "Okay, test time. Try not to embarrass the whole species.",

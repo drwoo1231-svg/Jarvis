@@ -4,7 +4,7 @@ final int C_BG = #070B16, C_PANEL = #121A2E, C_PANEL2 = #1B2540, C_EDGE = #2E3E6
 final int C_GREEN = #7CFF6B, C_GREEN_DK = #2E8B3A, C_TEXT = #EAF2FF, C_DIM = #8EA0C2;
 final int C_GOLD = #FFD25A, C_RED = #FF5A5F, C_BLUE = #6FD3FF, C_PAPER = #F6F1E4, C_PAPER_EDGE = #D8CDB2;
 
-PFont fTitle, fH1, fH2, fBody, fBodyB, fSmall, fMono, fRick, fExplain, fRickSmall;
+PFont fTitle, fH1, fH2, fBody, fBodyB, fSmall, fMono, fRick, fExplain, fRickSmall, fInfo, fInfoRick;
 
 void setupFonts() {
   fTitle = createFont("SansSerif.bold", 60, true);
@@ -17,12 +17,21 @@ void setupFonts() {
   fRick = createFont("SansSerif.bold", 21, true);
   fExplain = createFont("SansSerif.plain", 19, true);
   fRickSmall = createFont("SansSerif.bold", 18, true);
+  fInfo = createFont("SansSerif.plain", 18, true);
+  fInfoRick = createFont("SansSerif.bold", 17, true);
 }
 
 // ---------------------------------------------------------------- text helpers
 // split into lines that fit width w with the CURRENT font/size
+HashMap<String, ArrayList<String>> wrapCache = new HashMap<String, ArrayList<String>>();
+
 ArrayList<String> wrapText(String s, float w) {
+  String key = (g.textFont == null ? "" : g.textFont.getName()) + "|" + g.textSize + "|" + w + "|" + s;
+  ArrayList<String> hit = wrapCache.get(key);
+  if (hit != null) return hit;
+  if (wrapCache.size() > 2000) wrapCache.clear();
   ArrayList<String> out = new ArrayList<String>();
+  wrapCache.put(key, out);
   for (String para : s.split("\n")) {
     String line = "";
     for (String word : para.split(" ")) {
@@ -66,6 +75,30 @@ String ellipsize(String s, float w) {
   if (textWidth(s) <= w) return s;
   while (s.length() > 1 && textWidth(s + "...") > w) s = s.substring(0, s.length() - 1);
   return s + "...";
+}
+
+// ---------------------------------------------------------------- cached UI
+interface Painter {
+  void paint();
+}
+
+// runs p with all drawing going into an offscreen image of the screen area (x, y, w, h)
+PImage snapshot(int x, int y, int w, int h, Painter p) {
+  PGraphics pg = createGraphics(w, h);
+  PGraphics main = g;
+  pg.beginDraw();
+  pg.clear();
+  pg.translate(-x, -y);
+  g = pg;
+  try {
+    p.paint();
+  } finally {
+    g = main;
+  }
+  pg.endDraw();
+  PImage img = pg.get();
+  pg.dispose();
+  return img;
 }
 
 // ---------------------------------------------------------------- panels
@@ -188,7 +221,7 @@ class SpaceBg {
   }
 
   void draw() {
-    image(img, 0, 0);
+    background(img);             // same pixels, plain copy instead of a per-pixel alpha blend
     noStroke();
     for (int i = 0; i < sx.length; i++) {
       float a = 120 + 120 * sin(T * sp[i] + i);

@@ -1,6 +1,9 @@
 // RICK MED SCHOOL - single-file edition (generated from the tabbed sketch by
-// tools/make_single_file.py). Paste this whole file into an empty Processing
-// 4.5.6 sketch (Java mode) and press Run. No libraries, no data folder.
+// tools/make_single_file.py). Open this file in Processing 4.5.6 (File > Open,
+// Java mode) and press Run. No libraries, no data folder. Progress is saved next
+// to this file in rick_med_progress.json. If you paste the code into a new sketch
+// instead, use File > Save first: unsaved sketches live in a temporary folder and
+// their progress is gone the next time Processing starts.
 
 import javax.sound.sampled.*;
 
@@ -35,7 +38,7 @@ Progress progress;
 void settings() {
   size(1280, 720);
   pixelDensity(displayDensity());
-  smooth(8);
+  smooth(3);                    // JAVA2D: 3 = bicubic image scaling (8 is an OpenGL level; JAVA2D then scales images nearest-neighbour)
 }
 
 void setup() {
@@ -63,7 +66,7 @@ void draw() {
   T += dt;
   if (transT < 0 || transSwapped) scene.update(dt);    // the scene being left freezes during the wipe
   rick.update(dt);
-  scene.draw();
+  if (!wipeCoversWindow()) scene.draw();      // nothing of the scene shows through the middle of the wipe
   drawTransition();
   if (sfx.muted) {
     textFont(fMono);
@@ -71,11 +74,18 @@ void draw() {
     fill(C_DIM);
     text("MUTED (M)", W - 12, H - 24);
   }
-  if (!progress.saveOk) {
+  if (!progress.saveOk || progress.unsavedSketch) {
+    // top centre on its own backing: clear of every scene's buttons
     textFont(fMono);
-    textAlign(LEFT, TOP);
+    String m = progress.saveOk ? "UNSAVED SKETCH - use File > Save, or your progress is lost when Processing closes"
+      : "PROGRESS NOT SAVING - can't write to the sketch folder (read-only or disk full)";
+    float mw = textWidth(m) + 20;
+    noStroke();
+    fill(#3A0D12, 235);
+    rect(W / 2 - mw / 2, 0, mw, 22, 0, 0, 8, 8);
     fill(C_RED);
-    text("PROGRESS NOT SAVING - the sketch folder is read-only", 12, H - 22);
+    textAlign(CENTER, TOP);
+    text(m, W / 2, 3);
   }
 }
 
@@ -128,6 +138,19 @@ void go(Scene s) {
   sfx.play(sfx.whoosh, 0.6);
 }
 
+// the wipe portal's radius at wipe time t (0 -> 1600 -> 0)
+float wipeRadius(float t) {
+  float k = constrain(t < 1 ? t : 2 - t, 0, 1);      // 0 -> 1 -> 0
+  return k * k * (3 - 2 * k) * 1600;
+}
+
+// true while this frame's wipe (drawTransition() advances transT first) hides the whole window
+boolean wipeCoversWindow() {
+  if (transT < 0) return false;
+  float r = wipeRadius(transT + dt * 2.6);
+  return r > W / 2 && windowReach(W / 2, H / 2, r, r * 0.92) <= PORTAL_RIM_MIN;
+}
+
 void drawTransition() {
   if (transT < 0) return;
   transT += dt * 2.6;
@@ -142,9 +165,7 @@ void drawTransition() {
     transT = -1;
     return;
   }
-  float k = transT < 1 ? transT : 2 - transT;      // 0 -> 1 -> 0
-  k = k * k * (3 - 2 * k);
-  float r = k * 1600;
+  float r = wipeRadius(transT), k = r / 1600;
   drawPortal(W / 2, H / 2, r, r * 0.92, T * 3, 255);
   if (k > 0.85) {
     noStroke();
@@ -270,7 +291,7 @@ void content_cells() {
   mcq("cells-2-08", "Copying DNA into mRNA is called ___ and happens in the ___.", new String[] { "Translation; cytoplasm", "Replication; Golgi", "Transcription; ribosome", "Transcription; nucleus" }, 3, "Transcription (DNA -> mRNA) happens in the nucleus. Translation (mRNA -> protein) happens on ribosomes in the cytoplasm. Replication copies DNA into DNA before division.", "Transcription, in the nucleus. Translation comes after. Two different words, Morty-brain. Keep 'em apart.");
   label("cells-2-09", "cell", "golgi", "Click the organelle that sorts and packages proteins into vesicles for export.", "That's the Golgi apparatus, the stack of flattened sacs that modifies proteins from the rough ER and ships them out in vesicles.", "The Golgi. The stack of sacs. The cell's shipping department. Not the nucleus, not the ER. The stack.");
   label("cells-2-10", "cell", "rough_er", "Click the rough ER.", "The rough ER is the ribosome-studded membrane network continuous with the nuclear envelope, where secretory and membrane proteins are made.", "The bumpy folds next to the nucleus. Bumps are ribosomes. Bumps mean proteins. Got it? Good.");
-  label("cells-2-11", "cell", "lysosome", "Click a lysosome.", "Lysosomes are small round membrane sacs of acid enzymes that digest worn-out organelles and engulfed material.", "The little acid bubble. A stomach the size of nothing. Click it before it digests your grade.");
+  label("cells-2-11", "cell", "lysosome", "Click a lysosome.", "Lysosomes are small round membrane sacs of acid enzymes that digest worn-out organelles and engulfed material.", "The little acid bubble. A stomach the size of nothing. It digests junk so your cell doesn't drown in it.");
   level(3);
   lesson("cells-3-L1", "Inside the mitochondrion", "Mitochondria have 2 membranes. The matrix runs the Krebs (TCA) cycle and fatty acid beta-oxidation. The folded inner membrane (cristae) holds the electron transport chain, which pumps H+ into the intermembrane space; H+ flows back through ATP synthase to make ATP: roughly 30-32 ATP per glucose.", "A proton waterfall spinning a turbine that makes ATP. Nature built a *burp* hydroelectric dam in your cells.", "cell", "mitochondrion");
   lesson("cells-3-L2", "Protein targeting", "Secretory (and many membrane) proteins carry an N-terminal signal peptide; the signal recognition particle (SRP) docks the ribosome on the rough ER. N-linked glycosylation begins in the RER; the Golgi does O-linked glycosylation and tags lysosomal enzymes with mannose-6-phosphate. The nucleolus makes rRNA (RNA pol I).", "Signal peptide is the shipping label, SRP is the forklift. No label and your protein stays in the cytosol forever.", "cell", "rough_er");
@@ -497,7 +518,7 @@ void content_nervous() {
   label("nervous-3-09", "neuron", "axon_hillock", "Click the cone-shaped region where the axon leaves the cell body.", "The axon hillock leads into the initial segment, which is packed with voltage-gated Na+ channels, so this hillock/initial-segment trigger zone is where summed inputs usually reach threshold and the spike starts.", "The trigger zone. Every input gets summed here, then it fires or doesn't. Decisive. Unlike you.");
   label("nervous-3-10", "neuron", "node_of_ranvier", "Click a gap in the myelin where the action potential is regenerated.", "Nodes of Ranvier are short unmyelinated gaps packed with voltage-gated Na+ channels. The spike regenerates at each node and jumps to the next (saltatory conduction).", "The gaps are the point. Signal hops node to node, like me hopping dimensions dodging warrants.");
   label("nervous-3-11", "brain", "precentral_gyrus", "Click the primary motor cortex.", "The primary motor cortex is the precentral gyrus, the ridge just in front of the central sulcus in the frontal lobe. Its upper motor neurons drive voluntary movement of the opposite side of the body.", "Precentral gyrus. In FRONT of the central sulcus. Motor up front, sensory behind. Get it tattooed.");
-  label("nervous-3-12", "brain", "postcentral_gyrus", "Click the primary somatosensory cortex.", "The primary somatosensory cortex is the postcentral gyrus, just behind the central sulcus in the parietal lobe. It maps touch, pain, temperature and position from the opposite side of the body.", "Behind the central sulcus. Where you feel things. Like shame, hopefully, if you clicked the wrong gyrus.");
+  label("nervous-3-12", "brain", "postcentral_gyrus", "Click the primary somatosensory cortex.", "The primary somatosensory cortex is the postcentral gyrus, just behind the central sulcus in the parietal lobe. It maps touch, pain, temperature and position from the opposite side of the body.", "Behind the central sulcus. Where you feel things. Like pride. Briefly. Don't get used to it.");
   level(4);
   lesson("nervous-4-L1", "Stroke syndromes", "MCA stroke: contralateral face and arm weakness and numbness (more than leg), plus aphasia if the dominant (usually left) side, neglect if nondominant. ACA: contralateral leg more than arm. PCA: contralateral homonymous hemianopia with macular sparing. Basilar artery occlusion infarcting the ventral pons: locked-in syndrome.", "Know the artery, know the deficit. The brain's a map, and strokes are me spilling *burp* whiskey on it.", "brain", "pons");
   lesson("nervous-4-L2", "Aphasias", "Broca aphasia (dominant inferior frontal gyrus): non-fluent, effortful speech, comprehension largely intact. Wernicke aphasia (posterior superior temporal gyrus): fluent but meaningless speech, poor comprehension, often unaware. Conduction aphasia (arcuate fasciculus): fluent, comprehends, but can't repeat.", "Broca: broken speech. Wernicke: wordy nonsense. Conduction: can't repeat. Kind of like you in lecture.", "brain", "broca_area");
@@ -812,7 +833,7 @@ void content_hormones() {
   mcq("hormones-1-06", "Where are the adrenal glands?", new String[] { "On top of the kidneys", "In the front of the neck", "At the base of the brain", "Inside the pancreas" }, 0, "Ad-renal means 'near the kidney': one adrenal gland sits on top of each kidney. The thyroid is in the neck and the pituitary at the base of the brain.", "Ad-renal. Near the kidney. Latin did the work for you and you STILL needed a quiz.");
   mcq("hormones-1-07", "Which hormone drives bone and muscle growth in children?", new String[] { "Melatonin", "Glucagon", "Antidiuretic hormone", "Growth hormone" }, 3, "Growth hormone from the pituitary promotes growth of bones and muscles, largely through IGF-1 made in the liver. Melatonin regulates sleep, glucagon raises blood sugar and ADH saves water.", "Growth hormone. Named after what it does. A rare courtesy from scientists. Not from me, though.");
   mcq("hormones-1-08", "What causes type 1 diabetes?", new String[] { "The pancreas makes too much insulin", "The pancreas makes little or no insulin", "The thyroid makes too little hormone", "Eating too much salt" }, 1, "In type 1 diabetes the immune system destroys the insulin-making beta cells of the pancreas, so insulin is lacking and blood sugar rises. In type 2 the body still makes insulin but responds poorly to it.", "Type 1: no insulin factory. Type 2: factory's fine, customers ignore the product. Got it?");
-  label("hormones-1-09", "organ_map", "pituitary", "Click the pituitary gland.", "The pituitary hangs below the brain, just beneath the hypothalamus, in a bony pocket of the skull. It controls many other glands.", "Little pea under the brain. Clicked the whole brain? Close, but no *burp* Szechuan sauce for you.");
+  label("hormones-1-09", "organ_map", "pituitary", "Click the pituitary gland.", "The pituitary hangs below the brain, just beneath the hypothalamus, in a bony pocket of the skull. It controls many other glands.", "Little pea hanging under the brain. You found it. Here's your *burp* imaginary Szechuan sauce.");
   label("hormones-1-10", "organ_map", "thyroid", "Click the thyroid gland.", "The thyroid is the butterfly-shaped gland in the front of the neck, below the larynx (Adam's apple). It makes thyroid hormone, which sets metabolic rate.", "Butterfly in the neck. Not the thymus, that's lower in the chest. T-words: still your nemesis.");
   label("hormones-1-11", "organ_map", "pancreas", "Click the organ that makes insulin.", "The pancreas lies behind the stomach. Clusters of cells called islets of Langerhans release insulin and glucagon straight into the blood.", "Pancreas, behind the stomach. Half digestion, half hormones. A multitasker. Try it sometime.");
   level(2);
@@ -880,7 +901,7 @@ void content_immune() {
   mcq("immune-1-06", "Why do lymph nodes in your neck often swell during a throat infection?", new String[] { "They fill with excess saliva", "They store extra red blood cells", "Immune cells inside multiply to fight the germs", "They absorb heat from the fever" }, 2, "Germs and debris drain to the nearest lymph nodes. Lymphocytes there recognize them and multiply rapidly, so the node enlarges and is often tender. Swelling means immune activity.", "Lymphocytes multiplying. Your neck turns into a barracks. Swollen glands mean the army's mobilized.");
   mcq("immune-1-07", "How does a vaccine protect you?", new String[] { "It kills bacteria directly, like an antibiotic", "It trains the immune system to make memory cells", "It replaces your white blood cells", "It coats your skin to block germs" }, 1, "A vaccine safely exposes the adaptive immune system to a harmless piece or weakened form of a germ, so memory B and T cells respond fast if the real germ shows up. Antibiotics kill bacteria; vaccines don't.", "Training, not killing. A vaccine is a fire drill. An antibiotic is a fire extinguisher. Different things, idiot.");
   mcq("immune-1-08", "Which defense acts within minutes to hours and attacks many kinds of germs the same way?", new String[] { "Innate immunity", "Adaptive immunity", "Antibody memory", "Vaccination" }, 0, "Innate immunity (barriers, neutrophils, macrophages, inflammation) is fast and non-specific. Adaptive immunity (T and B cells) takes days the first time but is specific and remembers.", "Innate. Fast and dumb, like a guard dog. Adaptive is slow and smart, like me. Mostly like me.");
-  label("immune-1-09", "organ_map", "spleen", "Click the spleen.", "The spleen sits in the upper left abdomen, behind the stomach, under the ribs. It filters blood, removes old red blood cells and fights blood-borne infections.", "Upper left, tucked behind the stomach. If you clicked the liver, wrong side, genius. Patient's left!");
+  label("immune-1-09", "organ_map", "spleen", "Click the spleen.", "The spleen sits in the upper left abdomen, behind the stomach, under the ribs. It filters blood, removes old red blood cells and fights blood-borne infections.", "Upper left, tucked behind the stomach. Patient's left, not yours. Look at you, orienting.");
   label("immune-1-10", "organ_map", "thymus", "Click the thymus.", "The thymus lies in the upper chest behind the breastbone, above the heart. T cells mature there; it's big in children and is mostly replaced by fat in adults.", "Chest, above the heart. T-cell boot camp. It's practically in the name.");
   level(2);
   lesson("immune-2-L1", "The white blood cell lineup", "Neutrophils are most common (about 40-70% of WBCs) and first to attack bacteria; dead ones form pus. Lymphocytes (about 20-40%) are T, B and NK cells. Monocytes become macrophages in tissues. Eosinophils fight parasitic worms; basophils, the rarest, release histamine. Normal count: about 4,000-11,000/uL.", "Never Let Monkeys Eat Bananas: neutrophils, lymphocytes, monocytes, eosinophils, basophils. Most to least.", "", "");
@@ -895,7 +916,7 @@ void content_immune() {
   mcq("immune-2-06", "HIV mainly infects and depletes which cells?", new String[] { "CD8+ cytotoxic T cells", "CD4+ helper T cells", "B cells", "Neutrophils" }, 1, "HIV binds CD4 (plus CCR5 or CXCR4) and destroys CD4+ helper T cells. With too few helpers the adaptive response collapses; AIDS is defined by a count below 200/uL or an AIDS-defining illness.", "CD4 helpers. Kill the generals and the army falls apart. Sneaky little *burp* virus.");
   mcq("immune-2-07", "Which cells directly kill virus-infected body cells?", new String[] { "CD8+ cytotoxic T cells", "Plasma cells", "Eosinophils", "CD4+ helper T cells" }, 0, "CD8+ T cells recognize viral peptides on MHC class I and kill the cell with perforin and granzymes. Helper T cells coordinate rather than kill; plasma cells make antibodies.", "CD8s. Assassins. Find an infected cell, punch holes, done. Efficient. I like 'em.");
   mcq("immune-2-08", "A baby receiving antibodies through breast milk is an example of:", new String[] { "Natural active immunity", "Artificial active immunity", "Artificial passive immunity", "Natural passive immunity" }, 3, "Passive = receiving ready-made antibodies, so no memory forms. Natural = not from a medical product. Active immunity is when your own body makes antibodies, after infection (natural) or vaccination (artificial).", "Passive. Borrowed. Temporary. The baby didn't earn those antibodies, just like you didn't earn this degree.");
-  label("immune-2-09", "organ_map", "lymph_nodes", "Click the lymph nodes.", "Lymph nodes are small bean-shaped filters along lymph vessels, clustered in the neck, armpits and groin. Lymphocytes inside meet antigens draining in from the tissues.", "Little beans along the vessels. They're all over the place, so try not to miss.");
+  label("immune-2-09", "organ_map", "lymph_nodes", "Click the lymph nodes.", "Lymph nodes are small bean-shaped filters along lymph vessels, clustered in the neck, armpits and groin. Lymphocytes inside meet antigens draining in from the tissues.", "Little beans along the vessels. They're all over the place. Hard to miss, and you didn't.");
   label("immune-2-10", "organ_map", "small_intestine", "Click the organ whose wall contains Peyer patches.", "Peyer patches are lymphoid follicles in the wall of the small intestine, mostly the ileum. M cells sample gut antigens and the patches drive IgA production.", "Small intestine. Your gut guards its own border while you shovel garbage into it.");
   level(3);
   lesson("immune-3-L1", "MHC and antigen presentation", "MHC class I (HLA-A, -B, -C) is on all nucleated cells and shows peptides made inside the cell (e.g. viral) to CD8+ T cells. MHC class II (HLA-DP, -DQ, -DR) is on antigen-presenting cells (dendritic cells, macrophages, B cells) and shows peptides from engulfed material to CD4+ T cells.", "Class I: 'here's what's inside me.' Class II: 'here's what I ate.' Rule of 8: 1x8, 2x4. Cells are *burp* gossips.", "", "");
@@ -7153,6 +7174,47 @@ final int D_CYTO = #CFE8F2, D_NUCLEUS = #8E7CC3, D_MITO = #F08A5D, D_ER = #6FB3D
 final int D_BRAIN = #F2B6B9, D_BRAIN_SH = #D98F97;
 
 HashMap<String, Diagram> DIAGRAMS = new HashMap<String, Diagram>();
+
+// whole whiteboards (shadow + paper + grid + artwork) at the size they are shown: drawn 1:1
+// every frame. Only the most recent few are kept, so memory stays small at any pixel density.
+final int BOARD_PAD = 14, BOARD_M = 3;
+java.util.LinkedHashMap<String, PImage> BOARDS = new java.util.LinkedHashMap<String, PImage>(16, 0.75f, true) {
+  protected boolean removeEldestEntry(java.util.Map.Entry<String, PImage> e) {
+    return size() > 6;
+  }
+};
+
+PImage board(Diagram d, int size) {
+  String k = d.id + "@" + size;
+  PImage b = BOARDS.get(k);
+  if (b == null) {
+    int pad = BOARD_PAD, m = BOARD_M;
+    PGraphics g = createGraphics(size + pad * 2 + m * 2 + 6, size + pad * 2 + m * 2 + 8);
+    g.beginDraw();
+    g.clear();
+    g.translate(pad + m, pad + m);           // (0, 0) = the board's top-left corner of the artwork
+    g.noStroke();
+    g.fill(0, 110);
+    g.rect(-pad + 6, -pad + 8, size + pad * 2, size + pad * 2, 18);
+    g.fill(C_PAPER);
+    g.stroke(C_PAPER_EDGE);
+    g.strokeWeight(3);
+    g.rect(-pad, -pad, size + pad * 2, size + pad * 2, 18);
+    g.stroke(#E6DDC6);
+    g.strokeWeight(1);
+    for (float gx = 30; gx < size; gx += 30) g.line(gx, -pad + 4, gx, size + pad - 4);
+    for (float gy = 30; gy < size; gy += 30) g.line(-pad + 4, gy, size + pad - 4, gy);
+    g.scale(size / DIA);
+    g.strokeJoin(ROUND);
+    g.strokeCap(ROUND);
+    d.drawArt(g);
+    g.endDraw();
+    b = g.get();
+    g.dispose();
+    BOARDS.put(k, b);
+  }
+  return b;
+}
 final String[] DIAGRAM_ORDER = { "cell", "skeleton", "muscles", "neuron", "brain", "heart", "lungs", "digestive", "nephron", "organ_map" };
 
 void registerDiagrams() {
@@ -7272,7 +7334,7 @@ boolean insidePoly(float[] p, float x, float y) {
 abstract class Diagram {
   String id, title;
   ArrayList<Part> parts = new ArrayList<Part>();
-  PImage art, thumb;
+  PImage thumb;
 
   Diagram(String id, String title) {
     this.id = id;
@@ -7293,30 +7355,24 @@ abstract class Diagram {
   // paint the artwork into g, in diagram units (0..DIA); g's background is transparent
   abstract void drawArt(PGraphics g);
 
-  // the cached artwork (drawn once at high resolution)
-  PImage art() {
-    if (art == null) {
-      int px = 1200;
-      PGraphics g = createGraphics(px, px);
-      g.beginDraw();
-      g.clear();
-      g.scale(px / DIA);
-      g.strokeJoin(ROUND);
-      g.strokeCap(ROUND);
-      drawArt(g);
-      g.endDraw();
-      art = g;
-    }
-    return art;
+  // the thumbnail (topic grid), drawn as vectors at exactly the size it is shown
+  PImage thumb() {
+    if (thumb == null) thumb = renderArt(104);
+    return thumb;
   }
 
-  PImage thumb() {
-    if (thumb == null) {
-      PImage a = art().copy();
-      a.resize(160, 160);
-      thumb = a;
-    }
-    return thumb;
+  PImage renderArt(int px) {
+    PGraphics g = createGraphics(px, px);
+    g.beginDraw();
+    g.clear();
+    g.scale(px / DIA);
+    g.strokeJoin(ROUND);
+    g.strokeCap(ROUND);
+    drawArt(g);
+    g.endDraw();
+    PImage img = g.get();          // keep plain pixels, let the PGraphics (and its buffers) go
+    g.dispose();
+    return img;
   }
 
   // the top-most part under a point (diagram units)
@@ -7348,6 +7404,7 @@ class DiagramView {
     this.x = x;
     this.y = y;
     this.size = size;
+    if (d != null) board(d, round(size));     // render it now (scene enter = under the portal), not on the first visible frame
   }
 
   float s() {
@@ -7370,20 +7427,7 @@ class DiagramView {
 
   void draw() {
     if (d == null) return;
-    float pad = 14;
-    noStroke();
-    fill(0, 110);
-    rect(x - pad + 6, y - pad + 8, size + pad * 2, size + pad * 2, 18);
-    fill(C_PAPER);
-    stroke(C_PAPER_EDGE);
-    strokeWeight(3);
-    rect(x - pad, y - pad, size + pad * 2, size + pad * 2, 18);
-    // faint grid like a lab notebook
-    stroke(#E6DDC6);
-    strokeWeight(1);
-    for (float gx = x + 30; gx < x + size; gx += 30) line(gx, y - pad + 4, gx, y + size + pad - 4);
-    for (float gy = y + 30; gy < y + size; gy += 30) line(x - pad + 4, gy, x + size + pad - 4, gy);
-    image(d.art(), x, y, size, size);
+    image(board(d, round(size)), round(x) - BOARD_PAD - BOARD_M, round(y) - BOARD_PAD - BOARD_M);
     for (String pid : marks.keySet()) {
       Part p = d.part(pid);
       if (p != null) drawPart(p, marks.get(pid), 120, 3.5);
@@ -7417,17 +7461,36 @@ class DiagramView {
   }
 
   // a name tag next to the part, with a leader line
-  void tag(Part p, String text, int c) {
-    tag(p, text, c, false);
-  }
-
-  void tag(Part p, String text, int c, boolean below) {
+  float[] tagBox(Part p, String text, boolean below) {
     float[] a = p.anchorPt();
     float ax = x + a[0] * s(), ay = y + a[1] * s();
     textFont(fBodyB);
     float tw = textWidth(text) + 22;
     float tx = constrain(ax - tw / 2, x - 10, x + size + 10 - tw), ty = below ? ay + 26 : ay - 58;
     if (ty < y - 6) ty = ay + 26;
+    return new float[] { tx, ty, tw, 34 };
+  }
+
+  boolean overlaps(float[] a, float[] b) {
+    return b != null && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  }
+
+  float[] tag(Part p, String text, int c) {
+    return tag(p, text, c, null);
+  }
+
+  // keeps clear of 'avoid' (another tag's box): drop below the part; if that
+  // still collides, stack under 'avoid'; if that leaves the board, stack above it
+  float[] tag(Part p, String text, int c, float[] avoid) {
+    float[] r = tagBox(p, text, false);
+    if (overlaps(r, avoid)) {
+      r = tagBox(p, text, true);
+      if (overlaps(r, avoid)) r[1] = avoid[1] + 40;
+      if (r[1] + 34 > y + size + 10) r[1] = avoid[1] - 40;
+    }
+    float[] a = p.anchorPt();
+    float ax = x + a[0] * s(), ay = y + a[1] * s(), tx = r[0], ty = r[1], tw = r[2];
+    textFont(fBodyB);
     stroke(c);
     strokeWeight(2.5);
     line(ax, ay, tx + tw / 2, ty + (ty < ay ? 34 : 0));
@@ -7441,6 +7504,7 @@ class DiagramView {
     fill(C_TEXT);
     textAlign(CENTER, CENTER);
     text(text, tx + tw / 2, ty + 16);
+    return r;
   }
 
   // every part labelled, in two columns beside the board (study mode)
@@ -7639,26 +7703,85 @@ void partInfo(String dia, String id, String name, String desc, String rick) {
 // The green portal: a swirling ellipse of goo (intro, scene wipes, flourishes).
 
 final int[] PORTAL_RINGS = { #145E18, #23862A, #3DBB3C, #7CFF6B, #C8FF9C, #74E46A, #2F9C31, #176A1B, #0C3F0F };
+final float PORTAL_RIM_MIN = 0.92;   // the rim's smallest radius (1 - 0.045 - 0.03, less the 48-gon chords)
+final float PORTAL_CHURN = 0.043;    // how far a liquid layer drifts off-centre (0.03 * sqrt(2))
+
+// the window's farthest corner from (cx, cy), in units of the ellipse radii (+ 2 px of antialiasing)
+float windowReach(float cx, float cy, float rx, float ry) {
+  return sqrt(sq(max(cx, W - cx) / rx) + sq(max(cy, H - cy) / ry)) + 2 / min(rx, ry);
+}
+
+// the 7 soft glow rings of a portal, pre-blended (they don't spin, so they never change)
+HashMap<String, PImage> GLOWS = new HashMap<String, PImage>();
+
+PImage glowImage(float rx, float ry, float a) {
+  String k = rx + "x" + ry + "@" + a;
+  PImage img = GLOWS.get(k);
+  if (img == null) {
+    int gw = 2 * ceil(rx * 1.49 + 2), gh = 2 * ceil(ry * 1.49 + 2);
+    PGraphics pg = createGraphics(gw, gh);
+    pg.beginDraw();
+    pg.clear();
+    pg.noStroke();
+    for (int i = 7; i >= 1; i--) {
+      pg.fill(120, 255, 90, a * 0.045);
+      pg.ellipse(gw / 2, gh / 2, rx * 2 * (1 + i * 0.07), ry * 2 * (1 + i * 0.07));
+    }
+    pg.endDraw();
+    img = pg.get();
+    pg.dispose();
+    GLOWS.put(k, img);
+  }
+  return img;
+}
 
 void drawPortal(float cx, float cy, float rx, float ry, float spin, float a) {
   if (rx < 1) return;
   noStroke();
-  // glow
-  for (int i = 7; i >= 1; i--) {
-    fill(120, 255, 90, a * 0.045);
-    ellipse(cx, cy, rx * 2 * (1 + i * 0.07), ry * 2 * (1 + i * 0.07));
+  // The scene wipe grows past the window: skip what an opaque layer already hides
+  // (big translucent fills are the slowest thing JAVA2D does). Only for the
+  // screen-space wipe (rx > W / 2); the result looks the same.
+  float reach = rx > W / 2 ? windowReach(cx, cy, rx, ry) : 1e9;
+  int first = 1;                                   // first liquid layer that can still be seen
+  boolean rimCovers = a >= 255 && reach <= PORTAL_RIM_MIN;
+  if (rimCovers) {
+    for (int i = PORTAL_RINGS.length - 1; i >= 1; i--) {
+      if (reach <= 1 - i / (float) PORTAL_RINGS.length - PORTAL_CHURN) {
+        first = i;
+        break;
+      }
+    }
+  } else if (a < 255) {
+    // faint background portals keep their size: blend their glow once, then reuse it
+    PImage gi = glowImage(rx, ry, a);
+    imageMode(CORNER);
+    image(gi, cx - gi.width / 2, cy - gi.height / 2);
+  } else {
+    // glow: rings that contain the whole window are one flat tint
+    int ringA = (int) (a * 0.045), flat = 0;
+    for (int i = 7; i >= 1 && reach <= 1 + i * 0.07; i--) flat++;
+    if (flat > 0) {
+      fill(120, 255, 90, round(255 * (1 - pow(1 - ringA / 255.0, flat))));
+      rect(0, 0, W, H);
+    }
+    for (int i = 7 - flat; i >= 1; i--) {
+      fill(120, 255, 90, a * 0.045);
+      ellipse(cx, cy, rx * 2 * (1 + i * 0.07), ry * 2 * (1 + i * 0.07));
+    }
   }
   // wobbling rim
-  fill(PORTAL_RINGS[0], a);
-  beginShape();
-  for (int i = 0; i < 48; i++) {
-    float t = TWO_PI * i / 48;
-    float w = 1 + 0.045 * sin(t * 5 + spin * 2) + 0.03 * sin(t * 9 - spin * 3);
-    vertex(cx + cos(t) * rx * w, cy + sin(t) * ry * w);
+  if (first == 1) {
+    fill(PORTAL_RINGS[0], a);
+    beginShape();
+    for (int i = 0; i < 48; i++) {
+      float t = TWO_PI * i / 48;
+      float w = 1 + 0.045 * sin(t * 5 + spin * 2) + 0.03 * sin(t * 9 - spin * 3);
+      vertex(cx + cos(t) * rx * w, cy + sin(t) * ry * w);
+    }
+    endShape(CLOSE);
   }
-  endShape(CLOSE);
   // liquid layers, each a little off-centre so it churns
-  for (int i = 1; i < PORTAL_RINGS.length; i++) {
+  for (int i = first; i < PORTAL_RINGS.length; i++) {
     float k = 1 - i / (float) PORTAL_RINGS.length;
     float ox = sin(spin * 1.3 + i) * rx * 0.03, oy = cos(spin * 1.1 + i * 2) * ry * 0.03;
     fill(PORTAL_RINGS[i], a);
@@ -7713,12 +7836,23 @@ class PortalFx {
 class Progress {
   JSONObject data;
   boolean saveOk = true;
+  boolean unsavedSketch;         // running from Processing's temp folder (an untitled sketch): progress won't survive a restart
+
+  boolean inProcessingTemp() {
+    try {
+      String tmp = new java.io.File(System.getProperty("java.io.tmpdir"), "processing").getCanonicalPath();
+      return new java.io.File(sketchPath()).getCanonicalPath().startsWith(tmp + java.io.File.separator);
+    } catch (Exception e) {
+      return false;
+    }
+  }
 
   String file() {
     return sketchPath("rick_med_progress.json");
   }
 
   void load() {
+    unsavedSketch = inProcessingTemp();
     data = null;
     java.io.File f = new java.io.File(file());
     try {
@@ -7739,23 +7873,23 @@ class Progress {
     if (!data.hasKey("right")) data.setInt("right", 0);
   }
 
-  // write a temp file, then swap it in, so a crash mid-save can't leave half a file
+  // write a temp file, then swap it in, so a crash or a full disk mid-save can't
+  // replace the good file with half a file (Files.write throws on I/O errors;
+  // saveJSONObject's PrintWriter swallows them and always reports success)
   void save() {
+    java.io.File tmp = new java.io.File(file() + ".tmp");
     try {
-      java.io.File tmp = new java.io.File(file() + ".tmp");
-      boolean ok = saveJSONObject(data, tmp.getAbsolutePath());
-      if (ok) {
-        java.nio.file.Path from = tmp.toPath(), to = new java.io.File(file()).toPath();
-        try {
-          java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (Exception atomicFailed) {
-          java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+      java.nio.file.Files.write(tmp.toPath(), data.format(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      java.nio.file.Path from = tmp.toPath(), to = new java.io.File(file()).toPath();
+      try {
+        java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+      } catch (Exception atomicFailed) {
+        java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       }
-      if (!ok && saveOk) println("Couldn't save progress.");
-      saveOk = ok;
+      saveOk = true;
     } catch (Exception e) {
-      if (saveOk) println("Couldn't save progress (" + e.getMessage() + ").");
+      tmp.delete();
+      if (saveOk) println("Couldn't save progress (" + e + ").");
       saveOk = false;
     }
   }
@@ -7836,7 +7970,7 @@ class Progress {
 final int DOCK_CORNER = 0, DOCK_POINT = 1, DOCK_HIDDEN = 2;   // HIDDEN: a scene draws the text itself
 
 class Rick {
-  PImage face, faceTalk, drunk, drunkTalk, burpFace;
+  HashMap<String, PImage> faces = new HashMap<String, PImage>();
   String text = "";
   float age;                     // seconds since the line started
   float cps = 42;                // typewriter speed (characters per second)
@@ -7849,15 +7983,18 @@ class Rick {
   int dock = DOCK_CORNER;
   float px, py;                  // DOCK_POINT: the point the tail points at (e.g. his mouth)
   float boxW = 540;
+  int boxSide;                   // DOCK_POINT: 1 = box right of the point, -1 = left, 0 = whichever fits
   int lastInputMs;
   int idleCount;
 
   Rick() {
-    face = makeRickFace(false, false, false);
-    faceTalk = makeRickFace(true, false, false);
-    drunk = makeRickFace(false, true, false);
-    drunkTalk = makeRickFace(true, true, false);
-    burpFace = makeRickFace(true, true, true);
+    for (int px : new int[] { 158, 88 }) {             // the corner portrait and the quiz-panel avatar
+      faceAt(px, false, false, false);
+      faceAt(px, true, false, false);
+      faceAt(px, false, true, false);
+      faceAt(px, true, true, false);
+      faceAt(px, true, true, true);
+    }
     lastInputMs = millis();
   }
 
@@ -7870,6 +8007,10 @@ class Rick {
 
   void quiet() {
     showing = false;
+  }
+
+  float lifeTime() {
+    return text.length() / cps + 7 + text.length() / 25.0;
   }
 
   int typed() {
@@ -7915,7 +8056,7 @@ class Rick {
     int before = typed();
     age += dt;
     // corner box: let it go once he's said it and you've had time to read it
-    if (dock == DOCK_CORNER && age > text.length() / cps + 7 + text.length() / 25.0) showing = false;
+    if (dock == DOCK_CORNER && age > lifeTime()) showing = false;
     int now = typed();
     // sounds as the text appears: a soft blip per word, a real burp at *burp*
     for (int i = max(before, lastSoundChar + 1); i < now; i++) {
@@ -7938,11 +8079,20 @@ class Rick {
     }
   }
 
-  PImage currentFace() {
-    if (burping()) return burpFace;
-    boolean t = talking();
-    if (drunkMode) return t ? drunkTalk : drunk;
-    return t ? faceTalk : face;
+  PImage faceAt(int px, boolean talk, boolean drunk, boolean burp) {
+    String k = px + (talk ? "t" : "") + (drunk ? "d" : "") + (burp ? "b" : "");
+    PImage img = faces.get(k);
+    if (img == null) {
+      img = makeRickFace(px, talk, drunk, burp);
+      faces.put(k, img);
+    }
+    return img;
+  }
+
+  // the current face, pre-rendered at px x px so it is drawn 1:1 (sharp, no per-frame resampling)
+  PImage currentFace(int px) {
+    if (burping()) return faceAt(px, true, true, true);
+    return faceAt(px, talking(), drunkMode, false);
   }
 
   // ---------------------------------------------------------------- the speech box
@@ -7950,6 +8100,7 @@ class Rick {
     if (!showing || dock == DOCK_HIDDEN) return;
     float pop = min(1, age / 0.18);
     pop = 1 - pow(1 - pop, 3);
+    if (dock == DOCK_CORNER) pop *= constrain((lifeTime() - age) / 0.3, 0, 1);   // shrink away instead of vanishing
     textFont(fRick);
     String shown = text.substring(0, typed());
     ArrayList<String> lines = wrapText(text, boxW - 44);       // wrap the full line so words don't jump
@@ -7960,7 +8111,7 @@ class Rick {
       float cx = W - 102, cy = H - 104;
       // portrait
       pushMatrix();
-      translate(cx, cy + sin(T * 3) * 2);
+      translate(cx, cy + round(sin(T * 3) * 2));     // whole pixels keep the portrait blit 1:1
       scale(pop);
       noStroke();
       fill(0, 120);
@@ -7970,7 +8121,7 @@ class Rick {
       strokeWeight(3);
       ellipse(0, 0, 166, 166);
       imageMode(CENTER);
-      image(currentFace(), 0, 4, 158, 158);
+      image(currentFace(158), 0, 4);
       imageMode(CORNER);
       popMatrix();
       bx = cx - 100 - w;
@@ -7981,8 +8132,8 @@ class Rick {
       // beside the point (his mouth), on whichever side has room
       tx = px;
       ty = py;
-      bx = px + 80;
-      if (bx + w > W - 16) bx = px - 80 - w;
+      boolean right = boxSide > 0 || (boxSide == 0 && px + 80 + w <= W - 16);
+      bx = constrain(right ? px + 80 : px - 80 - w, 16, W - 16 - w);   // never off-screen
       by = constrain(py - h * 0.7, 12, H - h - 12);
     }
     boolean tailRight = tx > bx + w / 2;
@@ -8082,10 +8233,24 @@ class Rick {
     fill(#F1D6BA);
     ellipse(-1, 104, 22, 24);
     popMatrix();
+    // head (before the flask arm, so the flask can come up to his mouth)
+    pushMatrix();
+    translate(0, -250);
+    rotate(tilt);
+    // the head as vectors: crisp at any angle and density, no rotated-image resampling
+    float hs = 1.15;
+    translate(-128 * hs, -236 * hs);
+    scale(hs);
+    translate(128, 232);
+    scale(1.02);
+    boolean b = burping();
+    drawRickHead(g, b || talking(), b || drunkMode, b);
+    popMatrix();
     // right arm with the flask
     pushMatrix();
     translate(50, -240);
-    rotate(-0.12 - flask * 2.2 + swing * 0.5);
+    rotate(-0.12 + flask * 2.45 + swing * 0.5 * (1 - flask));
+    scale(1, 1 - flask * 0.45);              // elbow bends: hand comes up to the mouth
     fill(#F4F7FA);
     quad(-12, 0, 12, 0, 12, 96, -10, 96);
     fill(#F1D6BA);
@@ -8093,7 +8258,8 @@ class Rick {
     // flask
     pushMatrix();
     translate(4, 112);
-    rotate(flask * 2.0);
+    scale(1, 1 / (1 - flask * 0.45));
+    rotate(flask * 0.9);
     fill(#B9C2CC);
     rect(-11, -14, 22, 30, 6);
     fill(#8C96A3);
@@ -8104,14 +8270,6 @@ class Rick {
     stroke(#1E1C28);
     popMatrix();
     popMatrix();
-    // head
-    pushMatrix();
-    translate(0, -250);
-    rotate(tilt);
-    imageMode(CORNER);
-    float hs = 1.15;
-    image(currentFace(), -128 * hs, -236 * hs, 256 * hs, 256 * hs);
-    popMatrix();
     popMatrix();
   }
 }
@@ -8120,10 +8278,11 @@ class Rick {
 // Rick's head, drawn with shapes (same design as A Piece Of Cake / Portal Lab),
 // plus drunk eyelids and a burp mouth.
 
-PImage makeRickFace(boolean talking, boolean drunk, boolean burp) {
-  PGraphics g = createGraphics(256, 256);
+PImage makeRickFace(int px, boolean talking, boolean drunk, boolean burp) {
+  PGraphics g = createGraphics(px, px);
   g.beginDraw();
   g.clear();
+  g.scale(px / 256.0);
   g.translate(128, 232);
   g.scale(1.02);
   g.strokeJoin(ROUND);
@@ -8351,12 +8510,6 @@ void loadTopicHovers() {
   TOPIC_HOVER.put("immune", new String[] { "The immune system. A tiny army that occasionally shoots its own guys." });
 }
 
-final String[] LESSON_START = {
-  "Lesson time. Read the board. I'll be over here. Drinking.",
-  "Okay, listen up, this is the part where you learn stuff.",
-  "Pay attention. There's a quiz, and I WILL judge you."
-};
-
 final String[] QUIZ_START = {
   "Quiz time! Let's see if anything stuck in there.",
   "Okay, test time. Try not to embarrass the whole species.",
@@ -8479,8 +8632,8 @@ class ExploreScene extends Scene {
       b.font = fSmall;
     }
     button("back", "< BACK", 24, 652, 126, 52).key("B");
-    button("labels", "LABELS (L)", 162, 652, 196, 52).key("L").colour(C_GOLD);
-    button("drill", "QUIZ ME (Q)", 370, 652, 196, 52).key("Q").colour(C_GREEN);
+    button("labels", "LABELS: OFF", 162, 652, 196, 52).key("L").colour(C_GOLD);
+    button("drill", "QUIZ ME", 370, 652, 196, 52).key("Q").colour(C_GREEN);
     select(diaId);
   }
 
@@ -8509,7 +8662,7 @@ class ExploreScene extends Scene {
     infoT += dt;
     for (Button b : buttons) {
       if (b.id.startsWith("dia:")) b.col = b.id.equals("dia:" + diaId) ? C_GREEN : C_BLUE;
-      if (b.id.equals("labels")) b.label = view.labelsOn ? "LABELS: ON (L)" : "LABELS: OFF (L)";
+      if (b.id.equals("labels")) b.label = view.labelsOn ? "LABELS: ON" : "LABELS: OFF";
     }
     rick.idleCheck();
   }
@@ -8550,11 +8703,9 @@ class ExploreScene extends Scene {
     textFont(fSmall);
     fill(#DCE6F8);
     if (pi != null) {
-      textFont(fBody);
-      textSize(18);
+      textFont(fInfo);
       cy += textBlock(pi.desc, x + 20, cy, w - 40, 24) + 14;
-      textFont(fRick);
-      textSize(17);
+      textFont(fInfoRick);
       fill(#9BE36A);
       textBlock("RICK: " + pi.rick, x + 20, cy, w - 40, 22);
     } else {
@@ -8629,7 +8780,8 @@ class IntroScene extends Scene {
   void enter() {
     rick.drunkMode = true;
     rick.dock = DOCK_POINT;
-    rick.boxW = 560;
+    rick.boxW = 500;
+    rick.boxSide = 1;           // box stays on his right: no side-flipping as he sways, chalkboard stays visible
   }
 
   void update(float dt) {
@@ -8674,7 +8826,7 @@ class IntroScene extends Scene {
     // burp gas
     if (rick.burping() && frameCount % 2 == 0) {
       float mx = rx + 18 + sin(sway) * 300, my = ry - 300;
-      gas.add(new float[] { mx, my, random(30, 140), random(-90, -20), 1.4, random(18, 40) });
+      gas.add(new float[] { mx, my, random(-50, 30), random(-110, -50), 1.4, random(18, 40) });
     }
     for (int i = gas.size() - 1; i >= 0; i--) {
       float[] g = gas.get(i);
@@ -8697,7 +8849,6 @@ class IntroScene extends Scene {
 
   void finish() {
     leaving = true;
-    rick.drunkMode = false;
     go(new DifficultyScene());
   }
 
@@ -8726,7 +8877,7 @@ class IntroScene extends Scene {
       textAlign(CENTER, CENTER);
       fill(#9BE36A, 255 * (1 - k));
       pushMatrix();
-      translate(rx + 150, ry - 380 - k * 40);
+      translate(rx - 40, ry - 470 - k * 30);       // above his head, clear of the speech box
       rotate(-0.15);
       scale(0.8 + k * 0.4);
       text("BUUURP", 0, 0);
@@ -8883,7 +9034,7 @@ class LessonScene extends Scene {
     view.marks.clear();
     view.pulse = l.part != null && l.part.length() > 0 ? l.part : null;
     view.hoverOn = true;
-    rick.say(idx == 0 && l.rick.length() < 60 ? pick(LESSON_START) + " " + l.rick : l.rick);
+    rick.say(l.rick);
     sfx.play(sfx.blip, 0.6);
   }
 
@@ -8894,6 +9045,8 @@ class LessonScene extends Scene {
       if (b.id.equals("prev")) b.label = idx > 0 ? "< BACK" : "< TOPICS";
       if (b.id.equals("next")) b.label = idx >= lv.lessons.size() - 1 ? "QUIZ TIME >" : "NEXT >";
     }
+    // the lesson quip (often the mnemonic) stays up while its card is on screen
+    if (rick.showing && rick.dock == DOCK_CORNER && rick.done()) rick.age = min(rick.age, rick.lifeTime() - 0.5);
     rick.idleCheck();
   }
 
@@ -8908,8 +9061,8 @@ class LessonScene extends Scene {
     if (view.d != null) {
       view.draw();
       Part p = view.pulse != null ? view.d.part(view.pulse) : null;
-      if (p != null) view.tag(p, partName(view.d.id, p.id), C_GOLD);
-      if (view.hover != null && view.hover != p) view.tag(view.hover, partName(view.d.id, view.hover.id), C_BLUE);
+      float[] goldTag = p != null ? view.tag(p, partName(view.d.id, p.id), C_GOLD) : null;
+      if (view.hover != null && view.hover != p) view.tag(view.hover, partName(view.d.id, view.hover.id), C_BLUE, goldTag);
       textFont(fSmall);
       fill(C_DIM);
       textAlign(LEFT, TOP);
@@ -9030,6 +9183,8 @@ class DifficultyScene extends Scene {
   float t;
   int hoverLv;
   float[] lift = new float[5];
+  PImage[] cardImg = new PImage[5];      // each card at rest, drawn once
+  float[] glyphW;
 
   void enter() {
     rick.dock = DOCK_CORNER;
@@ -9069,9 +9224,13 @@ class DifficultyScene extends Scene {
     textFont(fTitle);
     String title = "CHOOSE DIFFICULTY, IDIOT.";
     float tw = textWidth(title), x = W / 2 - tw / 2;
+    if (glyphW == null) {
+      glyphW = new float[title.length()];
+      for (int i = 0; i < title.length(); i++) glyphW[i] = textWidth(title.substring(i, i + 1));
+    }
     for (int i = 0; i < title.length(); i++) {
       String c = title.substring(i, i + 1);
-      float cw = textWidth(c);
+      float cw = glyphW[i];
       pushMatrix();
       translate(x + cw / 2, 112 + sin(T * 2.4 + i * 0.5) * 5);
       rotate(sin(T * 1.7 + i * 0.8) * 0.06);
@@ -9082,7 +9241,20 @@ class DifficultyScene extends Scene {
       popMatrix();
       x += cw;
     }
-    for (int lv = 1; lv <= 4; lv++) drawCard(lv);
+    for (int lv = 1; lv <= 4; lv++) {
+      if (lift[lv] > 0.002) drawCard(lv);
+      else {
+        if (cardImg[lv] == null) {
+          final int L = lv;
+          cardImg[lv] = snapshot((int) cardX(lv) - 4, 186, 290, 384, new Painter() {
+            public void paint() {
+              drawCard(L);
+            }
+          });
+        }
+        image(cardImg[lv], (int) cardX(lv) - 4, 186);
+      }
+    }
     drawButtons();
     schmeckles(W - 20, 14);
     rick.drawBox();
@@ -9241,6 +9413,7 @@ class TopicScene extends Scene {
   int level;
   String hoverKey = "";
   float[] lift = new float[12];
+  PImage[] cellImg = new PImage[12];
 
   TopicScene(int level) {
     this.level = level;
@@ -9290,7 +9463,19 @@ class TopicScene extends Scene {
     fill(C_TEXT);
     text("PICK A BODY SYSTEM", 54, 56);
     schmeckles(W - 20, 14);
-    for (int i = 0; i < 12; i++) drawCell(i);
+    for (int i = 0; i < 12; i++) {
+      if (lift[i] > 0.002 || keyAt(i).equals("mix")) drawCell(i);
+      else {
+        final int I = i;
+        float[] c = cell(i);
+        if (cellImg[i] == null) cellImg[i] = snapshot((int) c[0] - 3, (int) c[1] - 3, 196, 220, new Painter() {
+          public void paint() {
+            drawCell(I);
+          }
+        });
+        image(cellImg[i], (int) c[0] - 3, (int) c[1] - 3);
+      }
+    }
     drawButtons();
     rick.drawBox();
   }
@@ -9321,9 +9506,13 @@ class TopicScene extends Scene {
         imageMode(CORNER);
       }
       textFont(fBodyB);
-      if (textWidth(t.title) > w - 16) textSize(22 * (w - 16) / textWidth(t.title));
+      float ttw = textWidth(t.title);
       fill(C_TEXT);
-      text(t.title, x + w / 2, y + 140);
+      pushMatrix();
+      translate(x + w / 2, y + 140);
+      if (ttw > w - 16) scale((w - 16) / ttw);       // shrink long names without deriving a new font every frame
+      text(t.title, 0, 0);
+      popMatrix();
       int b = progress.best(k, level);
       drawStars(x + w / 2 - 23, y + 190, progress.stars(k, level), 18);
       textFont(fSmall);
@@ -9745,15 +9934,9 @@ class QuizScene extends Scene {
     }
     if (answered) {
       Part ans = view.d.part(q.part);
-      if (clicked != null && clicked != ans) {
-        // a neighbouring part's tag would sit under the answer's, so drop it below
-        boolean near = false;
-        if (ans != null) {
-          float[] a1 = ans.anchorPt(), a2 = clicked.anchorPt();
-          near = abs(a1[1] - a2[1]) * view.s() < 44 && abs(a1[0] - a2[0]) * view.s() < 220;
-        }
-        view.tag(clicked, partName(q.diagram, clicked.id), C_RED, near);
-      }
+      // the wrong part's tag keeps clear of the answer's tag
+      float[] ansTag = ans != null ? view.tagBox(ans, partName(q.diagram, q.part), false) : null;
+      if (clicked != null && clicked != ans) view.tag(clicked, partName(q.diagram, clicked.id), C_RED, ansTag);
       if (ans != null) view.tag(ans, partName(q.diagram, q.part), C_GREEN);
     }
     textFont(fSmall);
@@ -9818,7 +10001,7 @@ class QuizScene extends Scene {
     strokeWeight(2);
     ellipse(x + 50, cy + 26, 52, 52);
     imageMode(CENTER);
-    image(rick.currentFace(), x + 50, cy + 28, 50, 50);
+    image(rick.currentFace(88), x + 50, cy + 12);    // face fills the disc; the hair may poke out
     imageMode(CORNER);
     textFont(fRickSmall);
     ArrayList<String> rl = wrapText("RICK: " + rick.text, w - 120);
@@ -9978,7 +10161,7 @@ class ResultScene extends Scene {
     for (Question q : quiz.missed) {
       String qt = q.q, at = "-> " + q.answerText();
       float h1 = textBlockHeight(qt, pw - 48, 20), h2 = textBlockHeight(at, pw - 48, 20);
-      if (cy + h1 + h2 > py + ph - (quiz.review ? 96 : 40)) {
+      if (cy + h1 + h2 > py + ph - (quiz.review ? 112 : 40)) {
         fill(C_DIM);
         text("... and " + (quiz.missed.size() - shown) + " more in your REVIEW pile", px + 24, cy);
         break;
@@ -9994,7 +10177,7 @@ class ResultScene extends Scene {
       fill(C_DIM);
       float ry = quiz.missed.isEmpty() ? cy : py + ph - 70;
       textBlock("Out of the pile for good: " + quiz.cleared + ".  Moved up a box: " + quiz.climbing
-        + " (one more right answer in a later review and they're gone).", px + 24, ry, pw - 48, 28);
+        + (quiz.climbing > 0 ? " (one more right answer in a later review and they're gone)." : "."), px + 24, ry, pw - 48, 28);
     } else if (quiz.missed.isEmpty()) {
       textFont(fBody);
       fill(C_DIM);
@@ -10256,7 +10439,7 @@ final int C_BG = #070B16, C_PANEL = #121A2E, C_PANEL2 = #1B2540, C_EDGE = #2E3E6
 final int C_GREEN = #7CFF6B, C_GREEN_DK = #2E8B3A, C_TEXT = #EAF2FF, C_DIM = #8EA0C2;
 final int C_GOLD = #FFD25A, C_RED = #FF5A5F, C_BLUE = #6FD3FF, C_PAPER = #F6F1E4, C_PAPER_EDGE = #D8CDB2;
 
-PFont fTitle, fH1, fH2, fBody, fBodyB, fSmall, fMono, fRick, fExplain, fRickSmall;
+PFont fTitle, fH1, fH2, fBody, fBodyB, fSmall, fMono, fRick, fExplain, fRickSmall, fInfo, fInfoRick;
 
 void setupFonts() {
   fTitle = createFont("SansSerif.bold", 60, true);
@@ -10269,12 +10452,21 @@ void setupFonts() {
   fRick = createFont("SansSerif.bold", 21, true);
   fExplain = createFont("SansSerif.plain", 19, true);
   fRickSmall = createFont("SansSerif.bold", 18, true);
+  fInfo = createFont("SansSerif.plain", 18, true);
+  fInfoRick = createFont("SansSerif.bold", 17, true);
 }
 
 // ---------------------------------------------------------------- text helpers
 // split into lines that fit width w with the CURRENT font/size
+HashMap<String, ArrayList<String>> wrapCache = new HashMap<String, ArrayList<String>>();
+
 ArrayList<String> wrapText(String s, float w) {
+  String key = (g.textFont == null ? "" : g.textFont.getName()) + "|" + g.textSize + "|" + w + "|" + s;
+  ArrayList<String> hit = wrapCache.get(key);
+  if (hit != null) return hit;
+  if (wrapCache.size() > 2000) wrapCache.clear();
   ArrayList<String> out = new ArrayList<String>();
+  wrapCache.put(key, out);
   for (String para : s.split("\n")) {
     String line = "";
     for (String word : para.split(" ")) {
@@ -10318,6 +10510,30 @@ String ellipsize(String s, float w) {
   if (textWidth(s) <= w) return s;
   while (s.length() > 1 && textWidth(s + "...") > w) s = s.substring(0, s.length() - 1);
   return s + "...";
+}
+
+// ---------------------------------------------------------------- cached UI
+interface Painter {
+  void paint();
+}
+
+// runs p with all drawing going into an offscreen image of the screen area (x, y, w, h)
+PImage snapshot(int x, int y, int w, int h, Painter p) {
+  PGraphics pg = createGraphics(w, h);
+  PGraphics main = g;
+  pg.beginDraw();
+  pg.clear();
+  pg.translate(-x, -y);
+  g = pg;
+  try {
+    p.paint();
+  } finally {
+    g = main;
+  }
+  pg.endDraw();
+  PImage img = pg.get();
+  pg.dispose();
+  return img;
 }
 
 // ---------------------------------------------------------------- panels
@@ -10440,7 +10656,7 @@ class SpaceBg {
   }
 
   void draw() {
-    image(img, 0, 0);
+    background(img);             // same pixels, plain copy instead of a per-pixel alpha blend
     noStroke();
     for (int i = 0; i < sx.length; i++) {
       float a = 120 + 120 * sin(T * sp[i] + i);

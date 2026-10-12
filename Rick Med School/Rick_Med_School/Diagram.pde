@@ -21,6 +21,47 @@ final int D_CYTO = #CFE8F2, D_NUCLEUS = #8E7CC3, D_MITO = #F08A5D, D_ER = #6FB3D
 final int D_BRAIN = #F2B6B9, D_BRAIN_SH = #D98F97;
 
 HashMap<String, Diagram> DIAGRAMS = new HashMap<String, Diagram>();
+
+// whole whiteboards (shadow + paper + grid + artwork) at the size they are shown: drawn 1:1
+// every frame. Only the most recent few are kept, so memory stays small at any pixel density.
+final int BOARD_PAD = 14, BOARD_M = 3;
+java.util.LinkedHashMap<String, PImage> BOARDS = new java.util.LinkedHashMap<String, PImage>(16, 0.75f, true) {
+  protected boolean removeEldestEntry(java.util.Map.Entry<String, PImage> e) {
+    return size() > 6;
+  }
+};
+
+PImage board(Diagram d, int size) {
+  String k = d.id + "@" + size;
+  PImage b = BOARDS.get(k);
+  if (b == null) {
+    int pad = BOARD_PAD, m = BOARD_M;
+    PGraphics g = createGraphics(size + pad * 2 + m * 2 + 6, size + pad * 2 + m * 2 + 8);
+    g.beginDraw();
+    g.clear();
+    g.translate(pad + m, pad + m);           // (0, 0) = the board's top-left corner of the artwork
+    g.noStroke();
+    g.fill(0, 110);
+    g.rect(-pad + 6, -pad + 8, size + pad * 2, size + pad * 2, 18);
+    g.fill(C_PAPER);
+    g.stroke(C_PAPER_EDGE);
+    g.strokeWeight(3);
+    g.rect(-pad, -pad, size + pad * 2, size + pad * 2, 18);
+    g.stroke(#E6DDC6);
+    g.strokeWeight(1);
+    for (float gx = 30; gx < size; gx += 30) g.line(gx, -pad + 4, gx, size + pad - 4);
+    for (float gy = 30; gy < size; gy += 30) g.line(-pad + 4, gy, size + pad - 4, gy);
+    g.scale(size / DIA);
+    g.strokeJoin(ROUND);
+    g.strokeCap(ROUND);
+    d.drawArt(g);
+    g.endDraw();
+    b = g.get();
+    g.dispose();
+    BOARDS.put(k, b);
+  }
+  return b;
+}
 final String[] DIAGRAM_ORDER = { "cell", "skeleton", "muscles", "neuron", "brain", "heart", "lungs", "digestive", "nephron", "organ_map" };
 
 void registerDiagrams() {
@@ -140,7 +181,7 @@ boolean insidePoly(float[] p, float x, float y) {
 abstract class Diagram {
   String id, title;
   ArrayList<Part> parts = new ArrayList<Part>();
-  PImage art, thumb;
+  PImage thumb;
 
   Diagram(String id, String title) {
     this.id = id;
@@ -161,30 +202,24 @@ abstract class Diagram {
   // paint the artwork into g, in diagram units (0..DIA); g's background is transparent
   abstract void drawArt(PGraphics g);
 
-  // the cached artwork (drawn once at high resolution)
-  PImage art() {
-    if (art == null) {
-      int px = 1200;
-      PGraphics g = createGraphics(px, px);
-      g.beginDraw();
-      g.clear();
-      g.scale(px / DIA);
-      g.strokeJoin(ROUND);
-      g.strokeCap(ROUND);
-      drawArt(g);
-      g.endDraw();
-      art = g;
-    }
-    return art;
+  // the thumbnail (topic grid), drawn as vectors at exactly the size it is shown
+  PImage thumb() {
+    if (thumb == null) thumb = renderArt(104);
+    return thumb;
   }
 
-  PImage thumb() {
-    if (thumb == null) {
-      PImage a = art().copy();
-      a.resize(160, 160);
-      thumb = a;
-    }
-    return thumb;
+  PImage renderArt(int px) {
+    PGraphics g = createGraphics(px, px);
+    g.beginDraw();
+    g.clear();
+    g.scale(px / DIA);
+    g.strokeJoin(ROUND);
+    g.strokeCap(ROUND);
+    drawArt(g);
+    g.endDraw();
+    PImage img = g.get();          // keep plain pixels, let the PGraphics (and its buffers) go
+    g.dispose();
+    return img;
   }
 
   // the top-most part under a point (diagram units)

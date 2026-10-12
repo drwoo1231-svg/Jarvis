@@ -44,6 +44,8 @@ class DifficultyScene extends Scene {
   float t;
   int hoverLv;
   float[] lift = new float[5];
+  PImage[] cardImg = new PImage[5];      // each card at rest, drawn once
+  float[] glyphW;
 
   void enter() {
     rick.dock = DOCK_CORNER;
@@ -83,9 +85,13 @@ class DifficultyScene extends Scene {
     textFont(fTitle);
     String title = "CHOOSE DIFFICULTY, IDIOT.";
     float tw = textWidth(title), x = W / 2 - tw / 2;
+    if (glyphW == null) {
+      glyphW = new float[title.length()];
+      for (int i = 0; i < title.length(); i++) glyphW[i] = textWidth(title.substring(i, i + 1));
+    }
     for (int i = 0; i < title.length(); i++) {
       String c = title.substring(i, i + 1);
-      float cw = textWidth(c);
+      float cw = glyphW[i];
       pushMatrix();
       translate(x + cw / 2, 112 + sin(T * 2.4 + i * 0.5) * 5);
       rotate(sin(T * 1.7 + i * 0.8) * 0.06);
@@ -96,7 +102,20 @@ class DifficultyScene extends Scene {
       popMatrix();
       x += cw;
     }
-    for (int lv = 1; lv <= 4; lv++) drawCard(lv);
+    for (int lv = 1; lv <= 4; lv++) {
+      if (lift[lv] > 0.002) drawCard(lv);
+      else {
+        if (cardImg[lv] == null) {
+          final int L = lv;
+          cardImg[lv] = snapshot((int) cardX(lv) - 4, 186, 290, 384, new Painter() {
+            public void paint() {
+              drawCard(L);
+            }
+          });
+        }
+        image(cardImg[lv], (int) cardX(lv) - 4, 186);
+      }
+    }
     drawButtons();
     schmeckles(W - 20, 14);
     rick.drawBox();
@@ -255,6 +274,7 @@ class TopicScene extends Scene {
   int level;
   String hoverKey = "";
   float[] lift = new float[12];
+  PImage[] cellImg = new PImage[12];
 
   TopicScene(int level) {
     this.level = level;
@@ -304,7 +324,19 @@ class TopicScene extends Scene {
     fill(C_TEXT);
     text("PICK A BODY SYSTEM", 54, 56);
     schmeckles(W - 20, 14);
-    for (int i = 0; i < 12; i++) drawCell(i);
+    for (int i = 0; i < 12; i++) {
+      if (lift[i] > 0.002 || keyAt(i).equals("mix")) drawCell(i);
+      else {
+        final int I = i;
+        float[] c = cell(i);
+        if (cellImg[i] == null) cellImg[i] = snapshot((int) c[0] - 3, (int) c[1] - 3, 196, 220, new Painter() {
+          public void paint() {
+            drawCell(I);
+          }
+        });
+        image(cellImg[i], (int) c[0] - 3, (int) c[1] - 3);
+      }
+    }
     drawButtons();
     rick.drawBox();
   }
@@ -335,9 +367,13 @@ class TopicScene extends Scene {
         imageMode(CORNER);
       }
       textFont(fBodyB);
-      if (textWidth(t.title) > w - 16) textSize(22 * (w - 16) / textWidth(t.title));
+      float ttw = textWidth(t.title);
       fill(C_TEXT);
-      text(t.title, x + w / 2, y + 140);
+      pushMatrix();
+      translate(x + w / 2, y + 140);
+      if (ttw > w - 16) scale((w - 16) / ttw);       // shrink long names without deriving a new font every frame
+      text(t.title, 0, 0);
+      popMatrix();
       int b = progress.best(k, level);
       drawStars(x + w / 2 - 23, y + 190, progress.stars(k, level), 18);
       textFont(fSmall);

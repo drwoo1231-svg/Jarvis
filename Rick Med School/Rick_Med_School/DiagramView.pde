@@ -16,6 +16,7 @@ class DiagramView {
     this.x = x;
     this.y = y;
     this.size = size;
+    if (d != null) board(d, round(size));     // render it now (scene enter = under the portal), not on the first visible frame
   }
 
   float s() {
@@ -38,20 +39,7 @@ class DiagramView {
 
   void draw() {
     if (d == null) return;
-    float pad = 14;
-    noStroke();
-    fill(0, 110);
-    rect(x - pad + 6, y - pad + 8, size + pad * 2, size + pad * 2, 18);
-    fill(C_PAPER);
-    stroke(C_PAPER_EDGE);
-    strokeWeight(3);
-    rect(x - pad, y - pad, size + pad * 2, size + pad * 2, 18);
-    // faint grid like a lab notebook
-    stroke(#E6DDC6);
-    strokeWeight(1);
-    for (float gx = x + 30; gx < x + size; gx += 30) line(gx, y - pad + 4, gx, y + size + pad - 4);
-    for (float gy = y + 30; gy < y + size; gy += 30) line(x - pad + 4, gy, x + size + pad - 4, gy);
-    image(d.art(), x, y, size, size);
+    image(board(d, round(size)), round(x) - BOARD_PAD - BOARD_M, round(y) - BOARD_PAD - BOARD_M);
     for (String pid : marks.keySet()) {
       Part p = d.part(pid);
       if (p != null) drawPart(p, marks.get(pid), 120, 3.5);
@@ -85,17 +73,36 @@ class DiagramView {
   }
 
   // a name tag next to the part, with a leader line
-  void tag(Part p, String text, int c) {
-    tag(p, text, c, false);
-  }
-
-  void tag(Part p, String text, int c, boolean below) {
+  float[] tagBox(Part p, String text, boolean below) {
     float[] a = p.anchorPt();
     float ax = x + a[0] * s(), ay = y + a[1] * s();
     textFont(fBodyB);
     float tw = textWidth(text) + 22;
     float tx = constrain(ax - tw / 2, x - 10, x + size + 10 - tw), ty = below ? ay + 26 : ay - 58;
     if (ty < y - 6) ty = ay + 26;
+    return new float[] { tx, ty, tw, 34 };
+  }
+
+  boolean overlaps(float[] a, float[] b) {
+    return b != null && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  }
+
+  float[] tag(Part p, String text, int c) {
+    return tag(p, text, c, null);
+  }
+
+  // keeps clear of 'avoid' (another tag's box): drop below the part; if that
+  // still collides, stack under 'avoid'; if that leaves the board, stack above it
+  float[] tag(Part p, String text, int c, float[] avoid) {
+    float[] r = tagBox(p, text, false);
+    if (overlaps(r, avoid)) {
+      r = tagBox(p, text, true);
+      if (overlaps(r, avoid)) r[1] = avoid[1] + 40;
+      if (r[1] + 34 > y + size + 10) r[1] = avoid[1] - 40;
+    }
+    float[] a = p.anchorPt();
+    float ax = x + a[0] * s(), ay = y + a[1] * s(), tx = r[0], ty = r[1], tw = r[2];
+    textFont(fBodyB);
     stroke(c);
     strokeWeight(2.5);
     line(ax, ay, tx + tw / 2, ty + (ty < ay ? 34 : 0));
@@ -109,6 +116,7 @@ class DiagramView {
     fill(C_TEXT);
     textAlign(CENTER, CENTER);
     text(text, tx + tw / 2, ty + 16);
+    return r;
   }
 
   // every part labelled, in two columns beside the board (study mode)

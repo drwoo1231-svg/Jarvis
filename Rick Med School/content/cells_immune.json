@@ -356,7 +356,7 @@
        "part": "lysosome",
        "q": "Click a lysosome.",
        "explain": "Lysosomes are small round membrane sacs of acid enzymes that digest worn-out organelles and engulfed material.",
-       "rick": "The little acid bubble. A stomach the size of nothing. Click it before it digests your grade."
+       "rick": "The little acid bubble. A stomach the size of nothing. It digests junk so your cell doesn't drown in it."
       }
      ]
     },
@@ -895,7 +895,7 @@
        "part": "spleen",
        "q": "Click the spleen.",
        "explain": "The spleen sits in the upper left abdomen, behind the stomach, under the ribs. It filters blood, removes old red blood cells and fights blood-borne infections.",
-       "rick": "Upper left, tucked behind the stomach. If you clicked the liver, wrong side, genius. Patient's left!"
+       "rick": "Upper left, tucked behind the stomach. Patient's left, not yours. Look at you, orienting."
       },
       {
        "id": "immune-1-10",
@@ -1064,7 +1064,7 @@
        "part": "lymph_nodes",
        "q": "Click the lymph nodes.",
        "explain": "Lymph nodes are small bean-shaped filters along lymph vessels, clustered in the neck, armpits and groin. Lymphocytes inside meet antigens draining in from the tissues.",
-       "rick": "Little beans along the vessels. They're all over the place, so try not to miss."
+       "rick": "Little beans along the vessels. They're all over the place. Hard to miss, and you didn't."
       },
       {
        "id": "immune-2-10",

@@ -26,7 +26,7 @@ Progress progress;
 void settings() {
   size(1280, 720);
   pixelDensity(displayDensity());
-  smooth(8);
+  smooth(3);                    // JAVA2D: 3 = bicubic image scaling (8 is an OpenGL level; JAVA2D then scales images nearest-neighbour)
 }
 
 void setup() {
@@ -54,7 +54,7 @@ void draw() {
   T += dt;
   if (transT < 0 || transSwapped) scene.update(dt);    // the scene being left freezes during the wipe
   rick.update(dt);
-  scene.draw();
+  if (!wipeCoversWindow()) scene.draw();      // nothing of the scene shows through the middle of the wipe
   drawTransition();
   if (sfx.muted) {
     textFont(fMono);
@@ -62,11 +62,18 @@ void draw() {
     fill(C_DIM);
     text("MUTED (M)", W - 12, H - 24);
   }
-  if (!progress.saveOk) {
+  if (!progress.saveOk || progress.unsavedSketch) {
+    // top centre on its own backing: clear of every scene's buttons
     textFont(fMono);
-    textAlign(LEFT, TOP);
+    String m = progress.saveOk ? "UNSAVED SKETCH - use File > Save, or your progress is lost when Processing closes"
+      : "PROGRESS NOT SAVING - can't write to the sketch folder (read-only or disk full)";
+    float mw = textWidth(m) + 20;
+    noStroke();
+    fill(#3A0D12, 235);
+    rect(W / 2 - mw / 2, 0, mw, 22, 0, 0, 8, 8);
     fill(C_RED);
-    text("PROGRESS NOT SAVING - the sketch folder is read-only", 12, H - 22);
+    textAlign(CENTER, TOP);
+    text(m, W / 2, 3);
   }
 }
 
@@ -119,6 +126,19 @@ void go(Scene s) {
   sfx.play(sfx.whoosh, 0.6);
 }
 
+// the wipe portal's radius at wipe time t (0 -> 1600 -> 0)
+float wipeRadius(float t) {
+  float k = constrain(t < 1 ? t : 2 - t, 0, 1);      // 0 -> 1 -> 0
+  return k * k * (3 - 2 * k) * 1600;
+}
+
+// true while this frame's wipe (drawTransition() advances transT first) hides the whole window
+boolean wipeCoversWindow() {
+  if (transT < 0) return false;
+  float r = wipeRadius(transT + dt * 2.6);
+  return r > W / 2 && windowReach(W / 2, H / 2, r, r * 0.92) <= PORTAL_RIM_MIN;
+}
+
 void drawTransition() {
   if (transT < 0) return;
   transT += dt * 2.6;
@@ -133,9 +153,7 @@ void drawTransition() {
     transT = -1;
     return;
   }
-  float k = transT < 1 ? transT : 2 - transT;      // 0 -> 1 -> 0
-  k = k * k * (3 - 2 * k);
-  float r = k * 1600;
+  float r = wipeRadius(transT), k = r / 1600;
   drawPortal(W / 2, H / 2, r, r * 0.92, T * 3, 255);
   if (k > 0.85) {
     noStroke();

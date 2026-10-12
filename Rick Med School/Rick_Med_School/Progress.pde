@@ -5,12 +5,23 @@
 class Progress {
   JSONObject data;
   boolean saveOk = true;
+  boolean unsavedSketch;         // running from Processing's temp folder (an untitled sketch): progress won't survive a restart
+
+  boolean inProcessingTemp() {
+    try {
+      String tmp = new java.io.File(System.getProperty("java.io.tmpdir"), "processing").getCanonicalPath();
+      return new java.io.File(sketchPath()).getCanonicalPath().startsWith(tmp + java.io.File.separator);
+    } catch (Exception e) {
+      return false;
+    }
+  }
 
   String file() {
     return sketchPath("rick_med_progress.json");
   }
 
   void load() {
+    unsavedSketch = inProcessingTemp();
     data = null;
     java.io.File f = new java.io.File(file());
     try {
@@ -31,23 +42,23 @@ class Progress {
     if (!data.hasKey("right")) data.setInt("right", 0);
   }
 
-  // write a temp file, then swap it in, so a crash mid-save can't leave half a file
+  // write a temp file, then swap it in, so a crash or a full disk mid-save can't
+  // replace the good file with half a file (Files.write throws on I/O errors;
+  // saveJSONObject's PrintWriter swallows them and always reports success)
   void save() {
+    java.io.File tmp = new java.io.File(file() + ".tmp");
     try {
-      java.io.File tmp = new java.io.File(file() + ".tmp");
-      boolean ok = saveJSONObject(data, tmp.getAbsolutePath());
-      if (ok) {
-        java.nio.file.Path from = tmp.toPath(), to = new java.io.File(file()).toPath();
-        try {
-          java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (Exception atomicFailed) {
-          java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+      java.nio.file.Files.write(tmp.toPath(), data.format(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      java.nio.file.Path from = tmp.toPath(), to = new java.io.File(file()).toPath();
+      try {
+        java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+      } catch (Exception atomicFailed) {
+        java.nio.file.Files.move(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       }
-      if (!ok && saveOk) println("Couldn't save progress.");
-      saveOk = ok;
+      saveOk = true;
     } catch (Exception e) {
-      if (saveOk) println("Couldn't save progress (" + e.getMessage() + ").");
+      tmp.delete();
+      if (saveOk) println("Couldn't save progress (" + e + ").");
       saveOk = false;
     }
   }

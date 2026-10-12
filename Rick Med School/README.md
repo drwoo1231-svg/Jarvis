@@ -121,4 +121,10 @@ To change or add questions, edit `content/*.json` and run
 
 - **No sound:** Java found no audio device. The game runs silently.
 - **Progress didn't save:** the sketch folder must be writable. Read-only
-  folders, like some zip previews, can't save.
+  folders (like some zip previews) and a full disk can't save, and the game
+  shows a red **PROGRESS NOT SAVING** banner at the top when that happens.
+  Your last good save is kept.
+- **"UNSAVED SKETCH" banner:** you pasted the code into a new, unsaved sketch.
+  Use **File > Save** first, or your progress is lost when Processing closes.
+- **Choppy on an older Mac:** close other heavy apps. The game draws in
+  software (Processing's default renderer), so Retina screens cost more.
