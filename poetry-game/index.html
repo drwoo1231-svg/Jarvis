@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Between the Lines</title>
+<meta name="claude:search" content="Between the Lines is a story-mode adventure game where you step inside four famous public-domain poems: The Owl and the Pussy-cat, Jabberwocky, The Raven and The Road Not Taken. Verses ink themselves into living, animated storybook worlds while a sarcastic talking quill narrates and the poets appear as glowing ink ghosts. You click living words to learn their meanings, solve rhyme puzzles, slay the Jabberwock in a rhythm duel, interrogate the Raven and choose a road. It plays like an illustrated interactive storybook or visual novel with ambient music.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Spectral:ital,wght@0,400;0,600;1,400&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+:root{--acc:#7fe3cf;--ink:#efe9dc;--bg:#0a0d18;--glass:rgba(9,11,22,.78)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Spectral,Georgia,serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.lw:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+#stage{position:fixed;inset:0;overflow:hidden;background:#000}
+#scene{position:absolute;inset:0;opacity:0;transition:opacity 1.2s}
+#scene.in{opacity:1}
+#scene svg{width:100%;height:100%;display:block}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.55) 100%)}
+#flash{position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0}
+#stage.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}
+
+/* verse */
+#verse{position:absolute;top:calc(64px + 2vh);left:50%;transform:translateX(-50%);width:min(980px,94vw);text-align:center;font:clamp(19px,2.5vw,33px)/1.38 'IM Fell English',Georgia,serif;pointer-events:none;z-index:4}
+#verse::before{content:"";position:absolute;inset:-30px -60px;background:radial-gradient(ellipse at center,rgba(4,6,14,.72),rgba(4,6,14,.4) 55%,transparent 75%);z-index:-1;opacity:0;transition:opacity .8s}
+#verse.on::before{opacity:1}
+#verse p{margin:0}
+#verse .in{padding-left:1.6em}
+.w{display:inline-block;opacity:0;filter:blur(7px);transform:translateY(10px);transition:opacity .7s,filter .7s,transform .7s,color .4s;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+.w.on{opacity:1;filter:none;transform:none}
+.lw{pointer-events:auto;cursor:pointer;color:var(--acc);text-shadow:0 0 14px var(--acc),0 2px 10px #000;border-bottom:1px dashed currentColor;animation:breathe 2.6s ease-in-out infinite}
+.lw.got{animation:none;border-bottom-style:solid;text-shadow:0 2px 10px #000}
+@keyframes breathe{50%{text-shadow:0 0 26px var(--acc),0 2px 10px #000}}
+.blank{display:inline-block;min-width:4.5em;border-bottom:2px solid var(--acc);color:var(--acc)}
+.blank.fill{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.25)}}
+#quillcur{position:fixed;width:46px;height:46px;z-index:5;pointer-events:none;opacity:0;transition:left .18s ease-out,top .18s ease-out,opacity .5s;margin:-40px 0 0 -6px;filter:drop-shadow(0 0 8px rgba(255,255,255,.5))}
+
+/* dialogue */
+#dlg{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,20px);width:min(900px,calc(100% - 20px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;padding:14px 18px 16px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.13);border-radius:20px;opacity:0;transition:opacity .4s,transform .4s;z-index:6;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#dlg.on{opacity:1;transform:translate(-50%,0)}
+#pt{width:68px;height:68px;border-radius:50%;overflow:hidden;background:#1a1f33;border:2px solid var(--acc);flex:none}
+#pt svg{width:100%;height:100%;display:block}
+#nm{font-weight:600;color:var(--acc);font-size:15px}
+#tx{font-size:clamp(16px,1.9vw,19px);min-height:3em}
+#tx.q{font-style:italic}
+#more{position:absolute;right:16px;bottom:8px;font-size:14px;opacity:0;animation:nudge 1s infinite}
+#dlg.done #more{opacity:.8}
+@keyframes nudge{50%{transform:translateX(4px)}}
+
+#choices{max-height:calc(100% - 220px);overflow:auto;padding:4px;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(620px,calc(100% - 24px));display:flex;flex-direction:column;gap:9px;z-index:7}
+.ch{min-height:46px;padding:10px 18px;background:rgba(12,15,30,.85);border:1px solid rgba(255,255,255,.18);border-radius:14px;text-align:left;font-size:17px;backdrop-filter:blur(8px);transition:background .2s,border-color .2s,transform .2s;animation:rise .4s both}
+.ch:hover,.ch:focus-visible{background:rgba(40,46,80,.9);border-color:var(--acc);transform:translateX(4px)}
+.ch .k{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;border-radius:6px;background:rgba(255,255,255,.12);font-size:13px}
+.ch.bad{animation:no .4s;border-color:#ff6b6b}
+@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+
+#ghost{position:absolute;left:2vw;bottom:150px;width:clamp(130px,20vw,270px);opacity:0;transition:opacity 1s,transform 1s;transform:translateY(20px);pointer-events:none;z-index:3;filter:drop-shadow(0 0 10px var(--acc)) drop-shadow(0 0 30px var(--acc))}
+#ghost.on{opacity:.9;transform:none}
+#ghost svg{width:100%;display:block;overflow:visible}
+#ghost path,#ghost circle,#ghost ellipse{fill:none;stroke:#f3fbff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:900;stroke-dashoffset:900}
+#ghost.on path,#ghost.on circle,#ghost.on ellipse{animation:draw 2.4s forwards}
+#ghost .fl{fill:rgba(243,251,255,.25)}
+#ghost .gn{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font:26px 'Pinyon Script',cursive;color:#fff}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* hud */
+#hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:10px 14px;z-index:8;background:linear-gradient(rgba(0,0,0,.55),transparent);opacity:0;transition:opacity .6s;pointer-events:none}
+#hud.on{opacity:1;pointer-events:auto}
+#ct{flex:1;font:italic 16px 'IM Fell English',serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inkc{font-size:15px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1)}
+.hb{min-width:44px;height:44px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,24,.6);font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.hb:hover{border-color:var(--acc)}
+.hb svg{width:20px;height:20px}
+
+#prompt{position:absolute;top:66px;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:99px;background:rgba(8,10,20,.82);border:1px solid var(--acc);font-size:16px;z-index:7;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;max-width:92vw}
+#prompt.on{opacity:1}
+#tip{position:fixed;z-index:9;max-width:min(330px,86vw);padding:12px 15px;border-radius:14px;background:rgba(10,12,26,.94);border:1px solid var(--acc);font-size:15px;line-height:1.45;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#tip.on{opacity:1;transform:none}
+#tip b{font:20px 'IM Fell English',serif;color:var(--acc);display:block}
+#tip i{color:#ffd76a;font-style:normal;font-size:13px}
+.target{position:absolute;z-index:6;width:54px;height:54px;margin:-27px 0 0 -27px;border:0;border-radius:50%;background:radial-gradient(circle,#fff 0 12%,rgba(255,255,240,.6) 22%,transparent 62%);animation:tw 1.2s infinite;opacity:.35}
+.target.next{opacity:1}
+.target.lit{animation:none;opacity:1;background:radial-gradient(circle,#fff 0 18%,#ffe9a0 30%,transparent 66%)}
+@keyframes tw{50%{transform:scale(1.35)}}
+#cons{position:absolute;inset:0;pointer-events:none;z-index:5;width:100%;height:100%}
+#arena{position:absolute;z-index:6;width:0;height:0;display:none}
+#arena .t,#arena .r{position:absolute;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+#arena .t{width:74px;height:74px;border:4px solid #ffd76a;box-shadow:0 0 30px #ffd76a,inset 0 0 20px #ffd76a}
+#arena .r{border:3px solid #fff;box-shadow:0 0 18px #fff}
+#arena button{position:absolute;left:50%;top:50%;width:260px;height:260px;transform:translate(-50%,-50%);border-radius:50%;background:transparent;border:0}
+.pop{position:fixed;z-index:9;font:clamp(30px,5vw,64px) 'IM Fell English',serif;color:#fff;text-shadow:0 0 20px var(--acc),0 4px 20px #000;pointer-events:none;animation:pup 1s forwards;transform:translate(-50%,-50%)}
+@keyframes pup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
+
+/* screens */
+.scr{position:fixed;inset:0;z-index:20;display:none;overflow:auto}
+.scr.show{display:block;animation:fade .7s}
+@keyframes fade{from{opacity:0}}
+#title{background:radial-gradient(ellipse at 50% 38%,#1f3550 0,#0c1426 46%,#05070e 100%);display:none}
+#title.show{display:grid;place-items:center}
+#titleFx{position:absolute;inset:0;width:100%;height:100%}
+.tbox{position:relative;text-align:center;padding:24px;max-width:860px}
+.tbox svg{width:min(460px,80vw);display:block;margin:0 auto -10px}
+h1{font:400 clamp(48px,9vw,104px)/1 'IM Fell English',serif;margin:0;color:#f6efe0;text-shadow:0 0 40px rgba(127,227,207,.45)}
+h1 i{color:var(--acc)}
+.sub{font:italic clamp(17px,2.2vw,22px) Spectral,serif;opacity:.85;margin:14px 0 26px}
+.big{min-height:54px;padding:12px 30px;border-radius:99px;border:1px solid var(--acc);background:rgba(127,227,207,.14);font:20px 'IM Fell English',serif;transition:background .2s,transform .2s}
+.big:hover{background:rgba(127,227,207,.3);transform:translateY(-2px)}
+.note{font-size:14px;opacity:.6;margin-top:16px}
+.book{transform-origin:50% 100%}
+.pg{transform-box:fill-box;transform-origin:0 50%;animation:flip 5s ease-in-out infinite}
+@keyframes flip{0%,30%{transform:scaleX(1)}50%,80%{transform:scaleX(-1)}}
+
+#lib{background:linear-gradient(#0b1020,#14102a 60%,#0b0a14)}
+.lwrap{max-width:1180px;margin:0 auto;padding:clamp(18px,4vw,48px) 16px 60px}
+.lhead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px;margin-bottom:26px}
+.lhead h2{font:400 clamp(34px,5vw,52px)/1.05 'IM Fell English',serif;margin:0}
+.lhead p{margin:6px 0 0;opacity:.75}
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:18px}
+.bk{position:relative;text-align:left;border:0;border-radius:18px;padding:0;overflow:hidden;min-height:380px;display:flex;flex-direction:column;background:var(--c);color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.45);transition:transform .3s,box-shadow .3s}
+.bk:hover:not([disabled]){transform:translateY(-6px) rotate(-.5deg);box-shadow:0 26px 60px rgba(0,0,0,.6)}
+.bk svg{width:100%;height:200px;display:block}
+.bk .bt{padding:14px 18px 18px;display:flex;flex-direction:column;gap:4px;flex:1;background:linear-gradient(transparent,rgba(0,0,0,.35))}
+.bk .n{font-size:13px;opacity:.75}
+.bk h3{margin:0;font:400 27px/1.1 'IM Fell English',serif}
+.bk .a{font-style:italic;opacity:.85}
+.bk .s{margin-top:auto;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bk .go{padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.2)}
+.bk[disabled]{filter:grayscale(.85) brightness(.55);cursor:not-allowed}
+.bar{height:5px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:#fff}
+
+#words{background:rgba(5,7,14,.96)}
+#words h2{font:400 44px 'IM Fell English',serif;margin:0}
+.wl{columns:2 300px;column-gap:28px;margin-top:10px}
+.wi{break-inside:avoid;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.wi b{font:21px 'IM Fell English',serif;color:var(--acc)}
+.wi.lock{opacity:.35}
+#words h3{font:italic 400 22px 'IM Fell English',serif;margin:28px 0 4px;color:#ffd76a}
+
+#end{background:radial-gradient(ellipse at 50% 40%,rgba(20,26,48,.92),rgba(3,4,10,.97))}
+#end.show{display:grid;place-items:center}
+.ebox{text-align:center;padding:28px;max-width:720px}
+.ebox h2{font:400 clamp(36px,6vw,64px)/1.05 'IM Fell English',serif;margin:6px 0}
+.sig{width:min(520px,86vw);height:130px;display:block;margin:4px auto}
+.sig text{font:74px 'Pinyon Script',cursive;fill:transparent;stroke:#fff;stroke-width:1.2;stroke-dasharray:1400;stroke-dashoffset:1400;animation:sign 3.2s .4s forwards}
+@keyframes sign{70%{fill:transparent}to{stroke-dashoffset:0;fill:#fff}}
+.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:16px 0 24px}
+.stats div{padding:12px 20px;border-radius:16px;background:rgba(255,255,255,.07);min-width:140px}
+.stats b{display:block;font:34px 'IM Fell English',serif;color:var(--acc)}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.ghostbtn{min-height:50px;padding:10px 24px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;font-size:17px}
+
+#banner{position:fixed;inset:0;z-index:15;display:grid;place-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity 1s;background:radial-gradient(ellipse,rgba(0,0,0,.75),rgba(0,0,0,.92))}
+#banner.on{opacity:1}
+#banner .n{font-size:16px;opacity:.75}
+#banner h2{font:400 clamp(40px,7vw,86px)/1 'IM Fell English',serif;margin:8px 16px;color:#fff;text-shadow:0 0 30px var(--acc)}
+#banner .a{font:italic 22px Spectral,serif;color:var(--acc)}
+
+/* scene animation helpers */
+.bob{animation:bob 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 80%}
+@keyframes bob{50%{transform:translateY(8px) rotate(2.5deg)}}
+.wv{animation:wave linear infinite}
+@keyframes wave{to{transform:translateX(-400px)}}
+.tw{animation:twk 3s ease-in-out infinite}
+@keyframes twk{50%{opacity:.25}}
+.flk{animation:flk .25s steps(2) infinite alternate}
+@keyframes flk{to{opacity:.55}}
+.sway{animation:sway 6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+@keyframes sway{50%{transform:skewX(3deg) scaleX(.97)}}
+.spin{animation:gy 3s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes gy{to{transform:rotate(360deg)}}
+.hop{animation:hop .9s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes hop{to{transform:translateY(-22px) rotate(-8deg)}}
+.hop2{animation-delay:.45s}
+.glint{animation:glint 2s infinite}
+@keyframes glint{50%{opacity:.4}}
+.mv{transition:transform 6s cubic-bezier(.45,0,.3,1),opacity 1.6s}
+.findme{cursor:pointer}
+.hint{animation:hintp .8s infinite}
+@keyframes hintp{50%{filter:drop-shadow(0 0 14px #fff) brightness(1.8)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.2s!important}}
+@media (max-width:640px){#dlg{grid-template-columns:auto minmax(0,1fr);padding:12px 14px 14px;gap:10px}#pt{width:52px;height:52px}#ghost{bottom:auto;top:56px;left:auto;right:8px;width:110px}#choices{bottom:calc(140px + env(safe-area-inset-bottom))}.hb .lbl{display:none}#verse{top:62px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="scene"></div>
+  <canvas id="fx"></canvas>
+  <svg id="cons"></svg>
+  <div id="veil"></div>
+  <div id="flash"></div>
+  <div id="verse"></div>
+  <div id="ghost"></div>
+  <div id="arena"><div class="t"></div><div class="r"></div><button aria-label="Strike"></button></div>
+  <div id="prompt"></div>
+  <div id="choices"></div>
+  <div id="dlg" aria-live="polite"><div id="pt"></div><div><div id="nm"></div><div id="tx"></div></div><span id="more">▸</span></div>
+  <div id="hud">
+    <div id="ct"></div>
+    <span id="inkc">Ink 0</span>
+    <button class="hb" id="bWords" aria-label="Living words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-4a2 2 0 0 0-2 2"/></svg><span class="lbl">Words</span></button>
+    <button class="hb" id="bSnd" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sw" d="M16 8a5 5 0 0 1 0 8"/></svg></button>
+    <button class="hb" id="bLib" aria-label="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z"/></svg><span class="lbl">Library</span></button>
+  </div>
+</div>
+<svg id="quillcur" viewBox="0 0 64 64"><path d="M8 60 C18 36 36 14 58 4 C54 24 40 44 14 56Z" fill="#f5f1e6"/><path d="M8 60 L40 26" stroke="#9aa" stroke-width="1.5"/><circle cx="8" cy="60" r="2.5" fill="#7fe3cf"/></svg>
+<div id="tip"></div>
+
+<section id="title" class="scr show">
+  <canvas id="titleFx"></canvas>
+  <div class="tbox">
+    <svg viewBox="0 0 400 200" aria-hidden="true">
+      <defs><linearGradient id="pgG" x1="0" x2="1"><stop offset="0" stop-color="#e9e2cf"/><stop offset="1" stop-color="#fbf7ec"/></linearGradient></defs>
+      <ellipse cx="200" cy="186" rx="170" ry="10" fill="#000" opacity=".4"/>
+      <path d="M200 178 C150 160 80 162 30 176 L30 40 C80 26 150 26 200 44Z" fill="url(#pgG)"/>
+      <path d="M200 178 C250 160 320 162 370 176 L370 40 C320 26 250 26 200 44Z" fill="#f6f0e2"/>
+      <g stroke="#8b93a8" stroke-width="2" opacity=".55"><path d="M55 64h110M55 82h96M55 100h116M55 118h80M55 136h104M235 64h110M235 82h88M235 100h112M235 118h100M235 136h70"/></g>
+      <path class="pg" d="M200 44 C240 30 290 30 330 42 L330 166 C290 156 240 158 200 178Z" fill="#fffaf0" opacity=".9"/>
+      <path d="M200 44 V178" stroke="#b7ab90" stroke-width="2"/>
+      <path d="M290 20 C300 0 330 -6 352 -4 C338 14 316 26 296 28Z" fill="#7fe3cf" opacity=".9"/>
+    </svg>
+    <h1>Between <i>the</i> Lines</h1>
+    <p class="sub">Four famous poems. Wide awake. Mildly unhinged.</p>
+    <button class="big" id="bStart">Open the book</button>
+    <p class="note">Best with sound · Click, tap or press Space to turn the page</p>
+  </div>
+</section>
+
+<section id="lib" class="scr">
+  <div class="lwrap">
+    <div class="lhead"><div><h2>The Library of Living Verse</h2><p>Pick a book. Step inside. Try not to get eaten.</p></div><div class="row"><button class="ghostbtn" id="bWords2">Living words</button><button class="ghostbtn" id="bTitle">Title</button></div></div>
+    <div class="shelf" id="shelf"></div>
+  </div>
+</section>
+
+<section id="words" class="scr"><div class="lwrap"><div class="lhead"><h2>Living words</h2><button class="ghostbtn" id="bWclose">Close</button></div><p style="opacity:.7;margin:0">Click a glowing word inside a poem to catch it. Caught words keep their meanings here.</p><div id="wlist"></div></div></section>
+
+<section id="end" class="scr"><div class="ebox" id="ebox"></div></section>
+<div id="banner"><div><div class="n" id="bn"></div><h2 id="bh"></h2><div class="a" id="ba"></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- save ---------- */
+let save={open:1,words:{},ink:0,done:{}};
+try{const s=JSON.parse(localStorage.getItem('btl-save'));if(s)save=Object.assign(save,s)}catch(e){}
+const store=()=>{try{localStorage.setItem('btl-save',JSON.stringify(save))}catch(e){}};
+
+/* ---------- audio ---------- */
+let AC,master,rev,ambT,noiseNode,muted=false;
+try{muted=localStorage.getItem('btl-mute')==='1'}catch(e){}
+const mf=m=>440*2**((m-69)/12);
+function audio(){
+  if(AC)return;
+  try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+  master=AC.createGain();master.gain.value=muted?0:.55;master.connect(AC.destination);
+  rev=AC.createConvolver();const len=AC.sampleRate*3.2,b=AC.createBuffer(2,len,AC.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**2.6}
+  rev.buffer=b;const rg=AC.createGain();rg.gain.value=.55;rev.connect(rg);rg.connect(master);
+}
+function tone(f,t,dur,type='sine',vol=.12,atk=.02,wet=true){
+  if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+atk);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(master);if(wet)g.connect(rev);o.start(t);o.stop(t+dur+.05);return o;
+}
+function noiseBuf(){const n=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return n}
+const MUS={
+  title:{ch:[[51,58,62,67],[48,55,63,70],[44,51,60,67],[46,53,62,65]],sc:[63,65,67,70,72,75,77],n:null},
+  owl:{ch:[[41,57,60,64],[46,62,65,69],[38,57,60,65],[36,55,58,64]],sc:[65,67,69,72,74,77,79],n:{t:'lowpass',f:420,v:.09,lfo:.09}},
+  jabber:{ch:[[40,56,60,64],[42,58,62,66],[38,54,58,62],[44,60,64,68]],sc:[64,66,68,70,72,76,78],n:null,wob:1},
+  raven:{ch:[[38,53,57,62],[34,53,58,62],[43,55,58,62],[33,52,57,61]],sc:[62,64,65,69,70,74],n:{t:'highpass',f:2600,v:.05,lfo:.05}},
+  road:{ch:[[43,59,62,67],[40,55,59,64],[36,55,60,64],[38,54,57,62]],sc:[67,69,71,74,76,79],n:{t:'bandpass',f:700,v:.07,lfo:.12}}
+};
+function ambient(key){
+  if(!AC)return;clearInterval(ambT);
+  if(noiseNode){const n=noiseNode;n.g.gain.setTargetAtTime(0,AC.currentTime,.6);setTimeout(()=>{try{n.s.stop()}catch(e){}},2500);noiseNode=null}
+  const m=MUS[key];if(!m)return;let i=0;
+  const play=()=>{const t=AC.currentTime+.05,c=m.ch[i++%m.ch.length];
+    c.forEach((n,j)=>{const o=tone(mf(n),t+j*.08,7.5,j?'triangle':'sine',j?.028:.06,2.2);if(m.wob&&o){o.frequency.setValueAtTime(mf(n),t);o.frequency.linearRampToValueAtTime(mf(n)*1.03,t+3);o.frequency.linearRampToValueAtTime(mf(n),t+6)}});
+    for(let k=0;k<3;k++)if(Math.random()<.7)tone(mf(m.sc[Math.random()*m.sc.length|0]),t+rnd(.5,5.5),2.4,'sine',.035,.01)};
+  play();ambT=setInterval(play,6000);
+  if(m.n){const s=AC.createBufferSource();s.buffer=noiseBuf();s.loop=true;const f=AC.createBiquadFilter();f.type=m.n.t;f.frequency.value=m.n.f;
+    const g=AC.createGain();g.gain.value=0;g.gain.setTargetAtTime(m.n.v,AC.currentTime,1.5);
+    const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=m.n.lfo;lg.gain.value=m.n.v*.8;l.connect(lg);lg.connect(g.gain);l.start();
+    s.connect(f);f.connect(g);g.connect(master);s.start();noiseNode={s,g}}
+}
+const sfx={
+  chime(){if(!AC)return;const t=AC.currentTime;[0,4,7,12].forEach((n,i)=>tone(mf(76+n),t+i*.06,1.6,'sine',.08))},
+  note(i){if(!AC)return;const sc=[72,74,76,79,81,84,86,88];tone(mf(sc[i%8]),AC.currentTime,2,'triangle',.12)},
+  good(){if(!AC)return;const t=AC.currentTime;[67,71,74,79].forEach((n,i)=>tone(mf(n),t+i*.09,1.4,'triangle',.09))},
+  bad(){if(!AC)return;const t=AC.currentTime;tone(196,t,.35,'square',.04,.01,false);tone(185,t+.12,.4,'square',.04,.01,false)},
+  page(){if(!AC)return;const s=AC.createBufferSource();s.buffer=noiseBuf();const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=2400;f.Q.value=.7;const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+.45);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+.5)},
+  hit(){if(!AC)return;const t=AC.currentTime;[1320,1760,2490].forEach(f=>tone(f,t,.7,'sawtooth',.03,.002));tone(90,t,.4,'sine',.3,.005,false)},
+  croak(){if(!AC)return;const t=AC.currentTime;[0,.42].forEach((d,i)=>{const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(i?260:330,t+d);o.frequency.exponentialRampToValueAtTime(i?110:200,t+d+.38);f.type='bandpass';f.frequency.value=900;f.Q.value=4;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.03);g.gain.exponentialRampToValueAtTime(.001,t+d+.4);o.connect(f);f.connect(g);g.connect(master);g.connect(rev);o.start(t+d);o.stop(t+d+.45)})},
+  burble(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<6;i++)tone(rnd(70,140),t+i*.07,.25,'sawtooth',.08,.01)},
+  thunder(){if(!AC)return;const s=AC.createBufferSource();s.buffer=noiseBuf();const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=180;const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.7,t+.1);g.gain.exponentialRampToValueAtTime(.001,t+1.9);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+2)},
+  knock(){if(!AC)return;const t=AC.currentTime;[0,.22,.5].forEach(d=>tone(120,t+d,.14,'sine',.35,.002,true))}
+};
+
+/* ---------- particles ---------- */
+const cv=$('#fx'),cx=cv.getContext('2d');let P=[],pmode='',W=0,H=0,DPR=1;
+function size(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;for(const c of [cv,$('#titleFx')]){c.width=W*DPR;c.height=H*DPR}cx.setTransform(DPR,0,0,DPR,0,0);tcx.setTransform(DPR,0,0,DPR,0,0);camera(true)}
+const tcx=$('#titleFx').getContext('2d');
+const LEAF=['#f2c230','#e8a521','#d9822b','#c4561f','#f5d55b'];
+function spawn(m){
+  if(m==='leaves')return{x:rnd(0,W),y:-20,vx:rnd(-.4,.6),vy:rnd(.6,1.4),r:rnd(5,10),a:rnd(0,6),va:rnd(-.05,.05),c:LEAF[Math.random()*5|0],l:1e9};
+  if(m==='embers')return{x:rnd(W*.3,W*.55),y:H*rnd(.72,.9),vx:rnd(-.3,.3),vy:-rnd(.3,1),r:rnd(1,2.6),c:'#ff8a3a',l:rnd(80,200)};
+  if(m==='spores')return{x:rnd(0,W),y:H+10,vx:0,vy:-rnd(.3,.9),r:rnd(1.5,4),c:['#ff5fa2','#5ff2d6','#c6ff5f','#d6a0ff'][Math.random()*4|0],l:1e9,ph:rnd(0,6)};
+  return{x:rnd(0,W),y:rnd(H*.45,H),vx:rnd(-.15,.15),vy:-rnd(.05,.3),r:rnd(1,2.4),c:'#dff8ff',l:rnd(200,500),ph:rnd(0,6)};
+}
+function burst(x,y,c='#7fe3cf',n=34){for(let i=0;i<n;i++){const a=rnd(0,6.28),s=rnd(1,6);P.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:rnd(1.5,4.5),c,l:rnd(30,70),b:1})}}
+const glyphs=[];
+function tick(){
+  cx.clearRect(0,0,W,H);
+  const want={leaves:40,embers:34,spores:60,motes:50}[pmode]||0;
+  if(P.filter(p=>!p.b).length<want&&Math.random()<.5)P.push(spawn(pmode));
+  P=P.filter(p=>p.l>0&&p.y<H+40&&p.y>-60);
+  for(const p of P){
+    p.l--;p.x+=p.vx;p.y+=p.vy;
+    if(p.b){p.vx*=.94;p.vy=p.vy*.94+.05}
+    if(p.ph!=null){p.ph+=.03;p.x+=Math.sin(p.ph)*.4}
+    cx.globalAlpha=p.b?Math.min(1,p.l/30):(p.l<60?p.l/60:.8);
+    cx.fillStyle=p.c;
+    if(p.a!=null){p.a+=p.va;p.x+=Math.sin(p.a)*.6;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.beginPath();cx.ellipse(0,0,p.r,p.r*.45,0,0,6.28);cx.fill();cx.restore()}
+    else{cx.shadowColor=p.c;cx.shadowBlur=10;cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.28);cx.fill();cx.shadowBlur=0}
+  }
+  cx.globalAlpha=1;
+  if($('#title').classList.contains('show')){
+    tcx.clearRect(0,0,W,H);if(glyphs.length<46&&Math.random()<.2)glyphs.push({x:rnd(0,W),y:H+20,v:rnd(.2,.7),s:rnd(14,34),c:'abcdefghijklmnopqrstuvwxyz&?!'[Math.random()*29|0],r:rnd(-.5,.5)});
+    tcx.font='24px "IM Fell English",serif';
+    for(const g of glyphs){g.y-=g.v;g.r+=.002;tcx.save();tcx.translate(g.x,g.y);tcx.rotate(g.r);tcx.globalAlpha=Math.min(.5,g.y/H)*.7;tcx.fillStyle='#bfe9ff';tcx.font=g.s+'px "IM Fell English",serif';tcx.fillText(g.c,0,0);tcx.restore()}
+    for(let i=glyphs.length-1;i>=0;i--)if(glyphs[i].y<-30)glyphs.splice(i,1);
+  }
+  par();requestAnimationFrame(tick);
+}
+
+/* ---------- camera + parallax ---------- */
+let focusX=800,curX=800,mx=0,my=0,pmx=0,pmy=0;
+function camera(now){
+  const svg=$('#scene svg');if(!svg)return;
+  const asp=W/H,vw=Math.min(1600,900*asp);
+  const target=Math.max(0,Math.min(1600-vw,focusX-vw/2));
+  if(now!==true&&Math.abs(target-curX)<.05)return;
+  curX=now===true?target:curX+(target-curX)*.03;
+  svg.setAttribute('viewBox',`${curX.toFixed(1)} 0 ${vw.toFixed(1)} 900`);
+}
+function par(){
+  pmx+=(mx-pmx)*.05;pmy+=(my-pmy)*.05;const t=performance.now()/1000;
+  const dx=pmx+Math.sin(t*.3)*.15,dy=pmy+Math.cos(t*.23)*.1;
+  document.querySelectorAll('#scene .lyr').forEach(l=>{const d=+l.dataset.d||0;l.style.transform=`translate(${(-dx*d).toFixed(2)}px,${(-dy*d*.6).toFixed(2)}px)`});
+  camera();
+}
+addEventListener('pointermove',e=>{mx=e.clientX/W*2-1;my=e.clientY/H*2-1});
+
+/* ---------- scenes ---------- */
+const seed=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+function waves(y,amp,len,col,op,dur,cls=''){let d=`M0 ${y}`;for(let x=0;x<3200;x+=len)d+=` q${len/4} ${-amp} ${len/2} 0 t${len/2} 0`;d+=` V900 H0Z`;return`<path class="wv ${cls}" style="animation-duration:${dur}s" d="${d}" fill="${col}" opacity="${op}"/>`}
+const OWL=`<g><ellipse rx="34" ry="44" fill="#8a5a33"/><ellipse cy="12" rx="22" ry="28" fill="#e0bb85"/><path d="M-30-28-22-60-8-38ZM30-28 22-60 8-38Z" fill="#8a5a33"/><path d="M-36-6q-12 26 6 44M36-6q12 26-6 44" stroke="#6b4225" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="-13" cy="-22" r="13" fill="#fff8e0"/><circle cx="13" cy="-22" r="13" fill="#fff8e0"/><circle cx="-11" cy="-20" r="6.5" fill="#141018"/><circle cx="15" cy="-20" r="6.5" fill="#141018"/><circle cx="-9" cy="-23" r="2" fill="#fff"/><circle cx="17" cy="-23" r="2" fill="#fff"/><path d="M-5-10H5L0 0Z" fill="#f2a33a"/><path d="M-12 42v8m-5 0h10M12 42v8m-5 0h10" stroke="#f2a33a" stroke-width="3"/></g>`;
+const CAT=`<g><path d="M24 20c40-6 44-50 26-58" stroke="#a99fbd" stroke-width="9" fill="none" stroke-linecap="round"/><ellipse cy="12" rx="30" ry="38" fill="#c9c2d6"/><ellipse cy="18" rx="17" ry="24" fill="#efeaf5"/><circle cy="-34" r="27" fill="#c9c2d6"/><path d="M-24-44-20-72-4-56ZM24-44 20-72 4-56Z" fill="#c9c2d6"/><path d="M-19-50-17-64-9-55ZM19-50 17-64 9-55Z" fill="#f4a8bd"/><ellipse cx="-10" cy="-36" rx="6" ry="7.5" fill="#7fd36b"/><ellipse cx="10" cy="-36" rx="6" ry="7.5" fill="#7fd36b"/><ellipse cx="-10" cy="-36" rx="2" ry="6" fill="#111"/><ellipse cx="10" cy="-36" rx="2" ry="6" fill="#111"/><path d="M-3-26h6l-3 4z" fill="#f48aa8"/><path d="M-6-22q6 5 12 0M-6-25l-24-4M-6-23l-24 3M6-25l24-4M6-23l24 3" stroke="#6b6380" stroke-width="1.4" fill="none"/><path d="M-12-6q-6 6 0 12M12-6q6 6 0 12" stroke="#a99fbd" stroke-width="3" fill="none"/></g>`;
+const PIG=`<g><ellipse rx="44" ry="30" fill="#f2a7b5"/><circle cx="-40" cy="-8" r="25" fill="#f2a7b5"/><ellipse cx="-62" cy="-2" rx="10" ry="12" fill="#f58ea1"/><circle cx="-64" cy="-5" r="2" fill="#7a3242"/><circle cx="-64" cy="2" r="2" fill="#7a3242"/><path d="M-48-30-36-46-30-28Z" fill="#e48a9b"/><circle cx="-44" cy="-14" r="3" fill="#2a1418"/><path d="M-26 24v16M-8 26v16M14 26v16M30 22v16" stroke="#e48a9b" stroke-width="8" stroke-linecap="round"/><path d="M44-6q14-6 8 6q-6 8 6 4" stroke="#e48a9b" stroke-width="3" fill="none"/></g>`;
+const TURKEY=`<g><path d="M-30-10a60 60 0 0 1 60 0" fill="none"/><g fill="#c4561f"><ellipse cx="-34" cy="-34" rx="14" ry="40" transform="rotate(-40 -34 -34)"/><ellipse cx="0" cy="-46" rx="14" ry="42"/><ellipse cx="34" cy="-34" rx="14" ry="40" transform="rotate(40 34 -34)"/></g><g fill="#f2c230"><ellipse cx="-20" cy="-30" rx="8" ry="28" transform="rotate(-25 -20 -30)"/><ellipse cx="20" cy="-30" rx="8" ry="28" transform="rotate(25 20 -30)"/></g><ellipse rx="26" ry="30" fill="#6b3a22"/><circle cx="0" cy="-30" r="11" fill="#9fb3d6"/><path d="M-2-24q-4 14 2 18" stroke="#e03a3a" stroke-width="5" fill="none"/><path d="M-4-32h8l-4 5z" fill="#f2a33a"/><circle cx="-4" cy="-34" r="2" fill="#000"/><path d="M-8 28v14M8 28v14" stroke="#f2a33a" stroke-width="3"/></g>`;
+
+function sceneOwl(){
+  const r=seed(7);let st='';for(let i=0;i<140;i++){const y=r()*560;st+=`<circle class="${r()<.4?'tw':''}" style="animation-delay:${(r()*3).toFixed(2)}s" cx="${(r()*1600).toFixed(0)}" cy="${y.toFixed(0)}" r="${(r()*1.8+.4).toFixed(1)}" fill="#fff" opacity="${(.4+r()*.6).toFixed(2)}"/>`}
+  let ref='';for(let i=0;i<14;i++)ref+=`<rect class="tw" style="animation-delay:${i*.2}s" x="${1220-rnd(20,80)}" y="${640+i*18}" width="${rnd(40,160)}" height="3" rx="2" fill="#f6f0cf" opacity=".5"/>`;
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="oS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020815"/><stop offset=".55" stop-color="#0b3346"/><stop offset="1" stop-color="#1f6f6b"/></linearGradient>
+<radialGradient id="oG"><stop offset="0" stop-color="#fff7d6" stop-opacity=".55"/><stop offset=".35" stop-color="#cfe9d8" stop-opacity=".16"/><stop offset="1" stop-color="#cfe9d8" stop-opacity="0"/></radialGradient>
+<linearGradient id="oW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f5560"/><stop offset="1" stop-color="#02121a"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#oS)"/>
+<g class="lyr" data-d="5"><g id="stars">${st}</g></g>
+<g class="lyr" data-d="9"><g class="mv moon" style="transform:translateY(120px)"><circle cx="1220" cy="210" r="320" fill="url(#oG)"/><circle cx="1220" cy="210" r="92" fill="#f6f0cf"/><circle cx="1188" cy="188" r="17" fill="#e6ddb6"/><circle cx="1252" cy="240" r="11" fill="#e6ddb6"/><circle cx="1242" cy="172" r="7" fill="#e6ddb6"/></g></g>
+<g class="lyr" data-d="14"><g class="mv isle" style="transform:translateX(700px);opacity:0">
+ <path d="M960 660Q1120 520 1320 548Q1500 572 1700 610V700H960Z" fill="#e7c98a"/><path d="M1380 590q90-90 220-70v90z" fill="#d4b06c"/>
+ <path d="M1200 600C1188 520 1232 470 1204 370" stroke="#3d2a3f" stroke-width="14" fill="none" stroke-linecap="round"/>
+ <g class="sway"><path d="M1204 380q-40-60-90-50M1204 380q50-70 100-50M1204 376q0-70 10-110" stroke="#3d2a3f" stroke-width="6" fill="none"/><circle cx="1112" cy="330" r="34" fill="#ff8fa3"/><circle cx="1306" cy="330" r="38" fill="#ff7a93"/><circle cx="1214" cy="262" r="44" fill="#ffa3b4"/><circle cx="1180" cy="300" r="22" fill="#ffd0d9"/></g>
+ <g class="pig"><use href="#pigS" x="1300" y="600"/><circle id="ring" class="glint" cx="1232" cy="606" r="9" fill="none" stroke="#ffd76a" stroke-width="5"/></g>
+ <g class="tky mv" style="opacity:0"><use href="#tkS" x="1500" y="545"/></g>
+ <g class="couple mv" style="opacity:0"><g class="hop"><use href="#owlS" x="1080" y="600"/></g><g class="hop hop2"><use href="#catS" x="1160" y="602"/></g><g class="hop"><path d="M1112 560l30 24" stroke="#c7c7d2" stroke-width="4"/><ellipse cx="1146" cy="588" rx="8" ry="5" fill="#c7c7d2"/></g></g>
+</g></g>
+<defs><g id="owlS">${OWL}</g><g id="catS">${CAT}</g><g id="pigS">${PIG}</g><g id="tkS">${TURKEY}</g></defs>
+<g class="lyr" data-d="18"><rect y="610" width="1600" height="290" fill="url(#oW)"/>${ref}<g>${waves(640,10,200,'#0d4b57',.7,16)}</g><g>${waves(690,14,260,'#0b4350',.8,12)}</g></g>
+<g class="lyr" data-d="24"><g class="mv boat" style="transform:translate(-400px,700px)"><g class="bob">
+ <path d="M0-28V-250" stroke="#5a3d24" stroke-width="7"/><path d="M6-240Q110-150 12-44Z" fill="#f4ecd2"/><path d="M0-250l40 10-40 10z" fill="#ff8fa3"/>
+ <use href="#owlS" x="-74" y="-78"/><g transform="translate(-40,-62) rotate(30)"><ellipse rx="13" ry="16" fill="#b5763c"/><circle r="4" fill="#3a220f"/><path d="M0-14v-30" stroke="#3a220f" stroke-width="3"/></g>
+ <use href="#catS" x="72" y="-76"/>
+ <g transform="translate(-140,-46)"><path d="M-14 0h28l-4 26h-20z" fill="#f2a92b"/><rect x="-16" y="-6" width="32" height="8" rx="3" fill="#c97f17"/></g>
+ <g transform="translate(140,-40) rotate(-8)"><rect x="-26" y="-12" width="52" height="26" rx="3" fill="#e9f0d6" stroke="#6b8a3a" stroke-width="2"/><text y="6" text-anchor="middle" font-size="14" fill="#4f6b2a" font-family="serif">£5</text></g>
+ <path d="M-190-30H190Q170 40 110 56H-110Q-170 40-190-30Z" fill="#8fc23a"/><path d="M-182-14H182" stroke="#6da024" stroke-width="7"/><path d="M-120 26H120" stroke="#b8e06a" stroke-width="3" opacity=".7"/>
+</g></g></g>
+<g class="lyr" data-d="30">${waves(760,16,320,'#073640',.92,9)}</g>
+</svg>`;
+}
+
+function tree(x,h,w,col,r){const c=r()<.5?-1:1;return `<path d="M${x} 900C${x-30*c} ${900-h*.4} ${x+50*c} ${900-h*.7} ${x} ${900-h}q${-40*c}-40 ${-10*c}-70q30-20 40 10" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round"/><path d="M${x+6*c} ${900-h*.6}q${80*c}-30 ${110*c}-90q10-30-20-30q-20 10 0 26M${x} ${900-h*.45}q${-90*c}-10 ${-120*c}-70q-6-26 18-22" stroke="${col}" stroke-width="${w*.4}" fill="none" stroke-linecap="round"/>`}
+function mush(x,y,s,c){return `<g filter="url(#jg)"><rect x="${x-4*s}" y="${y-18*s}" width="${8*s}" height="${18*s}" rx="${3*s}" fill="#e8dcff"/><ellipse class="flk" style="animation-duration:${rnd(.6,1.6).toFixed(2)}s" cx="${x}" cy="${y-18*s}" rx="${18*s}" ry="${10*s}" fill="${c}"/></g>`}
+function sceneJabber(){
+  const r=seed(11);let far='',mid='';
+  for(let i=0;i<9;i++)far+=tree(80+i*190+r()*60,380+r()*200,18,'#24103a',r);
+  for(let i=0;i<5;i++)mid+=tree(i*400-40+r()*80,520+r()*180,30,'#140822',r);
+  let ms='';[[180,800,1.4,'#ff5fa2'],[260,812,.9,'#5ff2d6'],[690,820,1.2,'#c6ff5f'],[940,808,1,'#ff5fa2'],[1010,826,1.6,'#5ff2d6'],[1460,818,1.3,'#c6ff5f'],[1530,806,.8,'#ff5fa2']].forEach(m=>ms+=mush(...m));
+  const tove=(x,y,d)=>`<g class="spin" style="animation-delay:${d}s"><ellipse cx="${x}" cy="${y}" rx="22" ry="12" fill="#7be0a8"/><path d="M${x+20} ${y}q20 0 18 -14q-2-12-12-6q-8 6 2 10" stroke="#7be0a8" stroke-width="5" fill="none"/><circle cx="${x-12}" cy="${y-4}" r="3" fill="#10202a"/><path d="M${x-22} ${y}l-10 4" stroke="#3a9c70" stroke-width="3"/></g>`;
+  const boro=(x,y)=>{let f='';for(let a=0;a<360;a+=24){const rr=a*Math.PI/180;f+=`M${x} ${y}l${(Math.cos(rr)*34).toFixed(1)} ${(Math.sin(rr)*28).toFixed(1)}`}return `<g class="sway"><path d="${f}" stroke="#e9d7ff" stroke-width="5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="16" fill="#d8c4ff"/><circle cx="${x-5}" cy="${y-4}" r="3" fill="#20102a"/><path d="M${x-14} ${y}l-14 4 14 3z" fill="#ffd76a"/><path d="M${x-6} ${y+28}v34M${x+6} ${y+28}v34" stroke="#e9d7ff" stroke-width="2.5"/></g>`};
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="jS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0618"/><stop offset=".6" stop-color="#2b0f3e"/><stop offset="1" stop-color="#6a2a5a"/></linearGradient>
+<radialGradient id="jSun"><stop offset="0" stop-color="#e8ff9a" stop-opacity=".7"/><stop offset="1" stop-color="#e8ff9a" stop-opacity="0"/></radialGradient>
+<radialGradient id="jJoy"><stop offset="0" stop-color="#ffe28a" stop-opacity=".85"/><stop offset="1" stop-color="#ff8ac8" stop-opacity="0"/></radialGradient>
+<filter id="jg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect width="1600" height="900" fill="url(#jS)"/>
+<g class="lyr" data-d="4"><circle cx="420" cy="230" r="240" fill="url(#jSun)"/><circle cx="420" cy="230" r="66" fill="#d9f27a"/><path class="spin" style="animation-duration:30s" d="M420 230m0-6a6 6 0 1 1-6 6a14 14 0 0 1 14-14a24 24 0 0 1 24 24a36 36 0 0 1-36 36a48 48 0 0 1-48-48" stroke="#9fbf3a" stroke-width="4" fill="none"/></g>
+<g class="lyr" data-d="8">${far}<path d="M0 780Q400 720 800 770T1600 760V900H0Z" fill="#1a0a2a"/></g>
+<g class="lyr" data-d="12">${mid}
+ <path d="M420 900C390 760 460 660 410 520" stroke="#120720" stroke-width="64" fill="none" stroke-linecap="round"/>
+ <g class="sway"><circle cx="410" cy="470" r="120" fill="#2d1240"/><circle cx="320" cy="500" r="70" fill="#3a1752"/><circle cx="500" cy="500" r="80" fill="#341449"/><circle cx="410" cy="380" r="70" fill="#43195e"/>${boro(330,470)}</g>
+ <g id="sword" class="glint"><path d="M458 652L540 560" stroke="#dfe8ff" stroke-width="7" stroke-linecap="round"/><path d="M528 548l24 24" stroke="#ffd76a" stroke-width="8" stroke-linecap="round"/><path d="M542 562l16-18" stroke="#8a5a33" stroke-width="7" stroke-linecap="round"/><circle cx="560" cy="542" r="6" fill="#ffd76a"/></g>
+</g>
+<g class="lyr" data-d="16"><path d="M0 820Q300 790 700 810T1600 800V900H0Z" fill="#0a0512"/>
+ <g transform="translate(820 812)"><rect x="-26" y="-40" width="52" height="40" fill="#2a1a3a"/><ellipse cy="-40" rx="46" ry="10" fill="#3a2650"/><path d="M0-40L34-70V-40Z" fill="#5a4478"/></g>
+ ${tove(700,806,0)}${tove(900,816,.6)}${tove(960,792,1.2)}${ms}
+ <g class="hop" style="animation-duration:1.4s"><ellipse cx="1180" cy="812" rx="26" ry="16" fill="#6fbf5a"/><circle cx="1158" cy="804" r="12" fill="#6fbf5a"/><ellipse cx="1148" cy="806" rx="5" ry="6" fill="#4f9a3d"/><circle cx="1158" cy="800" r="2" fill="#000"/></g>
+ ${boro(1360,640)}
+ <g class="mv hero" style="opacity:0;transform:translate(-200px,0)"><g transform="translate(610 800)"><circle cy="-120" r="20" fill="#0a0410"/><path d="M-18-98h36l8 60h-14l-4 38h-12l-2-38-4 38h-12l-4-38h-14z" fill="#0a0410"/><path d="M-6-128l10-22 8 18" fill="#0a0410"/><g class="blade" style="opacity:0"><path d="M18-80L80-150" stroke="#e8f0ff" stroke-width="6" stroke-linecap="round"/><path d="M10-86l18 14" stroke="#ffd76a" stroke-width="6"/></g></g></g>
+</g>
+<g class="lyr" data-d="20"><g class="mv jw" style="opacity:0;transform:translate(420px,40px)"><g transform="translate(1180 820)">
+ <path d="M120-300C160-420 260-500 380-520C350-470 360-430 400-400C350-390 330-350 350-310C300-320 270-290 270-250C230-270 190-270 160-250Z" fill="#12091e" stroke="#8a3fb5" stroke-width="3"/>
+ <path d="M220-40C320-20 380-80 360-140C350-180 300-170 310-140" stroke="#0b0512" stroke-width="30" fill="none" stroke-linecap="round"/>
+ <path d="M-60 0C-80-120-40-260 60-300C140-330 200-300 230-240L260-160C270-100 250-40 220 0Z" fill="#0b0512" stroke="#8a3fb5" stroke-width="3"/>
+ <path d="M10-290C-40-380-120-420-150-470C-170-500-160-540-120-545C-80-548-60-520-70-490C-80-450-30-400 40-330Z" fill="#0b0512" stroke="#8a3fb5" stroke-width="3"/>
+ <path d="M-120-545C-170-560-230-540-270-520L-300-505L-262-500L-290-478L-245-484C-200-485-150-490-120-500Z" fill="#0b0512" stroke="#8a3fb5" stroke-width="3"/>
+ <path d="M-150-550C-160-620-110-650-90-610M-130-548C-120-600-70-610-60-580M-280-505q-30 10-40 40M-262-500q-20 20-10 50" stroke="#8a3fb5" stroke-width="4" fill="none" stroke-linecap="round"/>
+ <path d="M-40-10l-40 14M-30 0l-30 22M180-10l40 14M190 0l20 24" stroke="#d6d0e8" stroke-width="5" stroke-linecap="round"/>
+ <g filter="url(#jg)" class="flk"><ellipse cx="-205" cy="-524" rx="13" ry="7" fill="#ff7a1a"/><ellipse cx="-172" cy="-532" rx="11" ry="6" fill="#ffb21a"/></g>
+ <circle id="heart" cx="90" cy="-190" r="4" fill="none"/>
+</g></g></g>
+<rect class="mv joy" width="1600" height="900" fill="url(#jJoy)" style="opacity:0;mix-blend-mode:screen" pointer-events="none"/>
+</svg>`;
+}
+
+function sceneRaven(){
+  let rain='';const r=seed(3);for(let i=0;i<70;i++){const x=180+r()*360,y=r()*900;rain+=`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-8 26" />`}
+  let emb='';for(let i=0;i<12;i++)emb+=`<ellipse class="flk" style="animation-duration:${(.3+r()*.9).toFixed(2)}s" cx="${(640+r()*170).toFixed(0)}" cy="${(770+r()*28).toFixed(0)}" rx="${(6+r()*12).toFixed(0)}" ry="${(3+r()*5).toFixed(0)}" fill="${r()<.5?'#ff6a2a':'#ffb03a'}"/>`;
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="rW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1c"/><stop offset="1" stop-color="#141d3a"/></linearGradient>
+<pattern id="rP" width="90" height="90" patternUnits="userSpaceOnUse"><path d="M45 12L56 45L45 78L34 45Z" fill="#1d2858" opacity=".55"/><circle cx="0" cy="0" r="4" fill="#1d2858" opacity=".5"/></pattern>
+<linearGradient id="rC" x1="0" x2="1"><stop offset="0" stop-color="#2a0e3a"/><stop offset=".5" stop-color="#5c2470"/><stop offset="1" stop-color="#2a0e3a"/></linearGradient>
+<radialGradient id="rF"><stop offset="0" stop-color="#ff8a3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></radialGradient>
+<radialGradient id="rL"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/></radialGradient>
+<clipPath id="rWin"><rect x="190" y="130" width="340" height="420"/></clipPath>
+<filter id="rg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect width="1600" height="900" fill="url(#rW)"/><rect width="1600" height="820" fill="url(#rP)"/>
+<g class="lyr" data-d="4"><g clip-path="url(#rWin)"><rect x="190" y="130" width="340" height="420" fill="#0a1a38"/><circle cx="420" cy="230" r="40" fill="#cfd8ee"/><path d="M160 260q60-50 130-20q50-50 120-10q60-20 140 30v-120H160z" fill="#1a2440" opacity=".9"/><g class="wv" style="animation:rain .5s linear infinite" stroke="#9fb4e6" stroke-width="1.5" opacity=".6">${rain}</g><rect class="lt" x="190" y="130" width="340" height="420" fill="#e8f0ff" opacity="0"/></g></g>
+<g class="lyr" data-d="6">
+ <rect x="176" y="116" width="368" height="448" fill="none" stroke="#2a1a14" stroke-width="22"/><path d="M360 130V550M190 340H530" stroke="#2a1a14" stroke-width="10"/>
+ <g class="mv shut" style="transform-origin:190px 340px"><rect x="190" y="130" width="170" height="420" fill="#2b1d16"/><path d="M210 150h130v180H210zM210 350h130v180H210z" fill="none" stroke="#3d2a20" stroke-width="6"/></g>
+ <g class="mv shut2" style="transform-origin:530px 340px"><rect x="360" y="130" width="170" height="420" fill="#2b1d16"/><path d="M380 150h130v180H380zM380 350h130v180H380z" fill="none" stroke="#3d2a20" stroke-width="6"/></g>
+ <g class="sway"><path d="M120 90H230C220 300 250 480 200 640H110Z" fill="url(#rC)"/></g><g class="sway" style="animation-delay:-3s"><path d="M600 90H490C500 300 470 480 520 640H610Z" fill="url(#rC)"/></g><rect x="100" y="80" width="520" height="16" rx="6" fill="#4a3020"/>
+</g>
+<g class="lyr" data-d="10">
+ <ellipse cx="730" cy="800" rx="300" ry="120" fill="url(#rF)"/>
+ <path d="M590 600h290v220H590z" fill="#2a2a3a"/><path d="M570 586h330v26H570z" fill="#3a3a4e"/><path d="M630 650h210v170H630z" fill="#05040a"/><g filter="url(#rg)">${emb}</g>
+ <path d="M940 560q-10-120 70-130q70 4 66 130v160h-150z" fill="#120c1e"/><path d="M920 640h196v40H920zM930 680v120M1100 680v120" stroke="#120c1e" stroke-width="18"/>
+ <g class="mv door"><rect x="1150" y="270" width="250" height="550" fill="#2b1810"/><path d="M1176 296h198v230H1176zM1176 556h198v240H1176z" fill="none" stroke="#3e2418" stroke-width="10"/><circle cx="1370" cy="560" r="9" fill="#c9a36a"/></g>
+ <rect x="1130" y="250" width="290" height="22" fill="#3e2418"/>
+ <g><path d="M1240 250h70l-8-24h-54z" fill="#bdb8b0"/><path d="M1232 226c-6-50 20-90 43-92 24 2 50 40 44 92z" fill="#d8d4cc"/><path d="M1240 160c20-46 54-40 66-12-20-10-46-8-66 12z" fill="#e8e4dc"/><path d="M1268 140q6-30 34-34" stroke="#e8e4dc" stroke-width="8" fill="none"/><path d="M1260 186q10 6 16 0" stroke="#9a948a" stroke-width="2" fill="none"/></g>
+ <ellipse cx="1480" cy="520" rx="180" ry="180" fill="url(#rL)"/><rect x="1440" y="600" width="140" height="220" fill="#1a1222"/><rect x="1430" y="590" width="160" height="16" fill="#2a1e32"/><path d="M1470 590l10-60h40l10 60z" fill="#c9a36a" opacity=".85"/><path class="flk" d="M1500 528q-10-18 0-34q10 16 0 34z" fill="#ffd76a"/>
+ <g transform="translate(1450 560)"><rect width="22" height="30" fill="#5a2a2a"/><rect x="24" y="4" width="18" height="26" fill="#2a4a5a"/></g>
+</g>
+<g class="lyr" data-d="14"><rect y="820" width="1600" height="80" fill="#07080f"/><path d="M0 840H1600M0 868H1600" stroke="#11131f" stroke-width="2"/>
+ <path class="mv shadow" style="opacity:0;transform-origin:1275px 830px;transform:scale(.2)" d="M1275 830C1150 840 900 870 760 900H1600C1500 870 1380 840 1275 830Z" fill="#000"/>
+</g>
+<g class="lyr" data-d="10"><g class="mv rv" style="opacity:0;transform:translate(-820px,120px) scale(.5)"><g transform="translate(1278 140)">
+ <path d="M-30 0C-34-30-10-52 16-50C30-48 38-36 36-22L60 16L20 6Z" fill="#05050a"/><path d="M-36 4C-50 30-30 60 0 66L40 58C50 40 40 10 10 0Z" fill="#05050a"/><path d="M-20 60l-30 30M-6 64l-20 36M8 64l-6 38" stroke="#05050a" stroke-width="6" stroke-linecap="round"/><path d="M-36-30L-60-24L-34-18Z" fill="#1a1a24"/><circle class="glint" cx="-14" cy="-30" r="3.5" fill="#ffefb0"/><path d="M-8 60v20M8 60v20" stroke="#2a2a30" stroke-width="3"/><path d="M-30 10q20-4 50 14" stroke="#2a3050" stroke-width="2" fill="none"/>
+</g></g></g>
+</svg>`;
+}
+function sceneRoad(){
+  const r=seed(5);
+  const tr=(x,y,s,op)=>{let c='';for(let i=0;i<7;i++)c+=`<circle cx="${(x+(r()-.5)*120*s).toFixed(0)}" cy="${(y-120*s-r()*120*s).toFixed(0)}" r="${(40+r()*40)*s}" fill="${LEAF[r()*5|0]}"/>`;return `<g opacity="${op}"><path d="M${x} ${y}V${y-170*s}" stroke="#3a2618" stroke-width="${16*s}"/>${c}</g>`};
+  let far='',near='';for(let i=0;i<14;i++)far+=tr(40+i*120+r()*40,560+r()*20,.6,.75);
+  [[60,900,1.6],[230,820,1.2],[1400,840,1.3],[1560,900,1.7],[620,640,.8],[980,640,.8]].forEach(t=>near+=tr(...t,1));
+  let lit='';for(let i=0;i<120;i++){const lx=(r()*1600).toFixed(0),ly=(620+r()*280).toFixed(0);lit+=`<ellipse cx="${lx}" cy="${ly}" rx="5" ry="2.5" fill="${LEAF[r()*5|0]}" transform="rotate(${(r()*180).toFixed(0)} ${lx} ${ly})" opacity=".8"/>`}
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="dS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd86"/><stop offset=".6" stop-color="#f0b45a"/><stop offset="1" stop-color="#d98a44"/></linearGradient>
+<linearGradient id="dD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1838"/><stop offset=".7" stop-color="#6a3a5a" stop-opacity=".5"/><stop offset="1" stop-color="#6a3a5a" stop-opacity="0"/></linearGradient>
+<radialGradient id="dSun"><stop offset="0" stop-color="#fff6d0"/><stop offset=".25" stop-color="#ffe9a0" stop-opacity=".6"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient></defs>
+<rect width="1600" height="900" fill="url(#dS)"/>
+<g class="lyr" data-d="3"><g class="mv sun"><circle cx="800" cy="330" r="300" fill="url(#dSun)"/></g></g>
+<g class="lyr" data-d="6"><path d="M0 560Q300 470 600 530T1200 510T1600 540V900H0Z" fill="#c08a48"/>${far}</g>
+<g class="lyr" data-d="12"><path d="M0 600Q400 560 800 590T1600 590V900H0Z" fill="#9c8a3a"/>
+ <path d="M720 900C740 760 790 700 800 650C760 620 600 560 440 500L420 510C560 580 690 640 700 680C690 740 600 820 560 900Z" fill="#b5b46e"/>
+ <path d="M880 900C860 760 810 700 800 650C840 620 1000 560 1160 500L1180 512C1040 580 910 640 900 680C910 740 1000 820 1040 900Z" fill="#e6bf66"/>
+ <path d="M720 900C740 760 790 700 800 650" stroke="#8a7a3a" stroke-width="3" fill="none" opacity=".5"/>
+ ${lit}
+ <g><ellipse cx="420" cy="508" rx="110" ry="40" fill="#6d7a2a"/><ellipse cx="1180" cy="508" rx="110" ry="40" fill="#8a6a22"/><circle cx="380" cy="490" r="40" fill="#7d8a32"/><circle cx="1220" cy="488" r="44" fill="#a07826"/></g>
+ <g transform="translate(800 650)"><path d="M0 0V-120" stroke="#5a3d24" stroke-width="8"/><path d="M-4-110h-70l-16 14 16 14h70zM4-80h70l16 14-16 14H4z" fill="#e9dcc0" stroke="#5a3d24" stroke-width="3"/><text x="-40" y="-90" font-size="22" text-anchor="middle" font-family="IM Fell English,serif" fill="#3a2618">?</text><text x="40" y="-60" font-size="22" text-anchor="middle" font-family="IM Fell English,serif" fill="#3a2618">?</text></g>
+</g>
+<g class="lyr" data-d="16"><g class="mv tv" style="transform:translate(800px,850px) scale(1)"><g class="hop" style="animation-duration:.5s;animation-name:hopS"><circle cy="-150" r="18" fill="#f0c9a0"/><path d="M-30-160h60l-8-8h-44z" fill="#2b2238"/><path d="M-16-178h32v14h-32z" fill="#2b2238"/><path d="M-26-130h52l10 90h-72z" fill="#4a3b5c"/><path d="M-20-40v40M20-40v40" stroke="#2b2238" stroke-width="12" stroke-linecap="round"/><path d="M34-110l24 112" stroke="#6b4a2a" stroke-width="5" stroke-linecap="round"/><path d="M-34-120q-8 30 2 50" stroke="#4a3b5c" stroke-width="12" stroke-linecap="round" fill="none"/></g></g></g>
+<g class="lyr" data-d="22">${near}</g>
+<rect class="mv dusk" width="1600" height="900" fill="url(#dD)" style="opacity:0" pointer-events="none"/>
+</svg>`;
+}
+const styleExtra=document.createElement('style');styleExtra.textContent='@keyframes rain{to{transform:translateY(60px)}}@keyframes hopS{50%{transform:translateY(-4px)}}';document.head.append(styleExtra);
+
+/* state transforms per scene */
+const STATES={
+  owl:{sail:{'.boat':'translate(520px,700px)'},moon:{'.moon':'translateY(0)'},land:{'.boat':'translate(760px,700px)','.isle':'translateX(0)|1'},wed:{'.tky':'|1'},dance:{'.boat':'translate(1900px,700px)','.couple':'|1'}},
+  jabber:{hero:{'.hero':'translate(0,0)|1'},sword:{'#sword':'|0','.blade':'|1'},jabber:{'.jw':'translate(0,0)|1'},slain:{'.jw':'translate(140px,260px) rotate(14deg)|0'},joy:{'.joy':'|1'}},
+  raven:{open:{'.shut':'scaleX(0)','.shut2':'scaleX(0)'},raven:{'.rv':'translate(0,0) scale(1)|1'},shadow:{'.shadow':'scale(1)|.75'}},
+  road:{left:{'.tv':'translate(470px,520px) scale(.32)'},right:{'.tv':'translate(1130px,520px) scale(.32)'},dusk:{'.dusk':'|1','.sun':'translateY(160px)'}}
+};
+const FOCUS={owl:{_:560,land:1150},jabber:{_:520,jabber:1000,joy:800},raven:{_:700,raven:1150,shadow:1050},road:{_:800}};
+function setState(k){
+  const s=STATES[cur.id][k];if(s)for(const sel in s){const [tf,op]=s[sel].split('|');document.querySelectorAll('#scene '+sel).forEach(el=>{if(tf)el.style.transform=tf;if(op!=null&&op!=='')el.style.opacity=op})}
+  const f=FOCUS[cur.id];if(f[k]!=null)focusX=f[k];
+}
+
+/* ---------- portraits ---------- */
+const AUTH={
+  lear:`<ellipse cx="100" cy="104" rx="42" ry="50"/><path d="M60 112C52 168 74 214 100 226C126 214 148 168 140 112"/><path d="M74 150q10 12 26 10q16 2 26-10M80 172q8 18 20 22q12-4 20-22"/><circle cx="84" cy="100" r="12"/><circle cx="116" cy="100" r="12"/><path d="M96 100h8M60 86q2-18 10-22M140 86q-2-18-10-22M100 108v18"/>`,
+  carroll:`<ellipse cx="100" cy="106" rx="38" ry="52"/><path d="M60 98C48 66 70 44 100 46C132 44 152 66 140 98M60 98q-6 20 4 34M140 98q6 20-4 34M64 70q30-14 74 2"/><path d="M84 100q6-4 12 0M106 100q6-4 12 0M100 104v20l-6 4M88 140q12 6 24 0"/><path d="M82 176l18 10 18-10v20l-18-10-18 10z"/>`,
+  poe:`<ellipse cx="100" cy="100" rx="44" ry="58"/><path class="fl" d="M56 92C54 48 112 30 148 70C150 84 146 92 144 98C138 70 112 58 92 66C78 72 66 82 56 92Z"/><path d="M80 112q8-6 16 0M106 112q8-6 16 0M100 116v20l-6 4M80 148q10-8 20-4q10-4 20 4M86 156q14 4 28 0"/><path d="M70 180q30 16 60 0l-14 26h-32z"/>`,
+  frost:`<ellipse cx="100" cy="106" rx="42" ry="54"/><path d="M58 90q-8-30 12-44M70 52q10-22 30-14M98 40q16-16 34 0M128 46q20 6 16 38M80 46q-2-12 8-16M118 40q8-12 18-6"/><path d="M78 98q10-8 20-2M104 96q10-6 20 2M82 108q6-4 12 0M108 108q6-4 12 0M100 112v22l-6 2M84 150q16 8 32 0M72 128q-4 18 4 26M128 128q4 18-4 26"/><path d="M74 184l26 18 26-18"/>`
+};
+const ghostSVG=k=>`<svg viewBox="0 0 200 260"><path d="M14 260C24 204 66 186 100 182C134 186 176 204 186 260"/><path d="M84 156v26M116 156v26"/>${AUTH[k]}</svg>`;
+const PORT={
+  quill:`<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#14213a"/><path d="M18 74C26 46 46 20 70 8C66 30 52 56 24 70Z" fill="#f5f1e6"/><path d="M18 74L52 34" stroke="#b9c2d0" stroke-width="1.5"/><circle cx="50" cy="28" r="4" fill="#fff"/><circle cx="58" cy="24" r="4" fill="#fff"/><circle cx="51" cy="29" r="2" fill="#111"/><circle cx="59" cy="25" r="2" fill="#111"/><path d="M48 38q6 5 12-2" stroke="#111" stroke-width="1.6" fill="none"/><circle cx="18" cy="74" r="3" fill="#7fe3cf"/></svg>`,
+  owl:`<svg viewBox="-60 -70 120 120"><rect x="-60" y="-70" width="120" height="120" fill="#0b3346"/>${OWL}</svg>`,
+  cat:`<svg viewBox="-60 -80 120 120"><rect x="-60" y="-80" width="120" height="120" fill="#0b3346"/>${CAT}</svg>`,
+  pig:`<svg viewBox="-90 -60 120 120"><rect x="-90" y="-60" width="120" height="120" fill="#e7c98a"/>${PIG}</svg>`,
+  turkey:`<svg viewBox="-60 -80 120 120"><rect x="-60" y="-80" width="120" height="120" fill="#e7c98a"/>${TURKEY}</svg>`,
+  raven:`<svg viewBox="-60 -60 120 120"><rect x="-60" y="-60" width="120" height="120" fill="#1d2858"/><path d="M-30 0C-34-30-10-52 16-50C30-48 38-36 36-22L60 16L20 6Z" fill="#05050a"/><path d="M-36 4C-50 30-30 60 0 66L40 58C50 40 40 10 10 0Z" fill="#05050a"/><path d="M-36-30L-60-24L-34-18Z" fill="#2a2a34"/><circle cx="-14" cy="-30" r="4" fill="#ffefb0"/></svg>`,
+  jw:`<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#0b0512"/><ellipse cx="28" cy="40" rx="11" ry="6" fill="#ff7a1a"/><ellipse cx="54" cy="36" rx="9" ry="5" fill="#ffb21a"/><path d="M10 60l8-6 6 8 6-8 6 8 6-8 6 8 6-8 6 8 6-8" stroke="#d6d0e8" stroke-width="3" fill="none"/></svg>`,
+  hero:`<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#2b0f3e"/><circle cx="40" cy="32" r="14" fill="#f0c9a0"/><path d="M26 28q14-20 28 0q-4-12-14-12q-10 0-14 12z" fill="#3a2618"/><circle cx="35" cy="32" r="2"/><circle cx="45" cy="32" r="2"/><path d="M34 40q6 4 12 0" stroke="#000" fill="none"/><path d="M18 80q0-26 22-30q22 4 22 30z" fill="#5a3d7a"/></svg>`
+};
+function authorPort(k){return `<svg viewBox="0 0 200 260" style="background:#101a30"><g fill="none" stroke="#e8f4ff" stroke-width="5" stroke-linecap="round">${AUTH[k]}</g></svg>`}
+
+/* ---------- chapters ---------- */
+const CH=[
+{id:'owl',n:'Tale the first',t:'The Owl and the Pussy-cat',a:'Edward Lear',y:1871,au:'lear',acc:'#9fe870',bg:'#0b3346',pm:'motes',
+ words:{'pea-green':'A soft, bright green, like fresh peas. Lear loved a colour you could eat.','five-pound':'A five-pound note in 1871 was serious money, many weeks of a working wage. These two are loaded.','bong-tree':'Pure Lear invention. It grows only in the land where nonsense is the local language.','piggy-wig':'A small pig, made sillier by rhyme. Lear liked his animals with extra syllables.','shilling':'Twelve pence in old British money. A bargain for a wedding ring, frankly.','quince':'A hard, fragrant golden fruit that has to be cooked before anyone can enjoy it.','runcible':'A word Lear made up and never explained. Dictionaries later decided a runcible spoon is a fork-spoon. Lear also had a runcible hat and a runcible cat.'},
+ steps:[
+ {q:"Ahem. Welcome aboard, reader. I'm Quill, your narrator, guide and only literate feather. This sea is made of rhyme. The fish are mostly punctuation."},
+ {a:"Good evening! Edward Lear. I drew parrots for a living, then I started writing nonsense and never stopped. Mind the boat; it's pea-green and very proud of it."},
+ {set:'sail'},
+ {v:['The Owl and the Pussy-cat went to sea','In a beautiful pea-green boat,']},
+ {rhyme:'They took some honey, and plenty of',ans:'money,',opts:['money,','bunny,','chutney,'],wrong:{'bunny,':"A bunny? On a boat? With an owl? Think of the food chain.",'chutney,':"Delicious, but you can't pay a pig in chutney. I've tried."},after:['Wrapped up in a five-pound note.']},
+ {q:"Notice the five-pound note. Glowing words are alive. Click one and it will tell you its secrets. Words love gossip."},
+ {set:'moon'},
+ {stars:"Click the stars, in order, so the Owl has something to sing to."},
+ {v:['The Owl looked up to the stars above,','And sang to a small guitar,','"O lovely Pussy! O Pussy, my love,','What a beautiful Pussy you are,','~You are,','~You are!','What a beautiful Pussy you are!"']},
+ {n:'Owl',p:'owl',t:"Hoo. I wrote it myself. It's mostly the words 'you are'. Repetition is a choice."},
+ {q:"Bold. Minimalist. It would chart."},
+ {v:['Pussy said to the Owl, "You elegant fowl!','How charmingly sweet you sing!','O let us be married! too long we have tarried:','But what shall we do for a ring?"']},
+ {choice:"A proposal at sea! But no ring. What do they do?",o:[["Ask the fish","The fish are punctuation, remember? The best you'll get is a comma."],["Sail for a year and a day","Now you're thinking like a nonsense poet. Hoist the... well, the one sail."],["Melt down the money","Ha! Practical. Far too practical for this poem. Lear just fainted."]]},
+ {set:'land'},
+ {q:"A year and a day later. I'll spare you the seasickness and the 300 verses of 'you are'."},
+ {v:['They sailed away, for a year and a day,','To the land where the Bong-Tree grows','And there in a wood a Piggy-wig stood']},
+ {find:'#ring',p:"Find the ring. Hint: noses are involved.",miss:["That's a tree. Lovely tree. Not a ring.","Sand. Very romantic, still not jewellery.","Warmer! No, colder. I don't actually know, I'm a feather."]},
+ {v:['With a ring at the end of his nose,','~His nose,','~His nose,','With a ring at the end of his nose.']},
+ {v:['"Dear Pig, are you willing to sell for one shilling','Your ring?" Said the Piggy, "I will."']},
+ {n:'Piggy-wig',p:'pig',t:"Snrk. One shilling. No haggling. I'm a pig of principle."},
+ {set:'wed'},
+ {v:['So they took it away, and were married next day','By the Turkey who lives on the hill.']},
+ {n:'The Turkey',p:'turkey',t:"Do you, Owl? Yes. Do you, Pussy? Yes. Gobble. Married. Next!"},
+ {v:['They dined on mince, and slices of quince,','Which they ate with a runcible spoon;']},
+ {a:"Nobody knows what 'runcible' means. Including me. That's what makes it delicious."},
+ {set:'dance'},
+ {v:['And hand in hand, on the edge of the sand,','They danced by the light of the moon,','~The moon,','~The moon,','They danced by the light of the moon.']},
+ {q:"*sniff* I'm not crying. It's ink. It runs."}
+ ]},
+{id:'jabber',n:'Tale the second',t:'Jabberwocky',a:'Lewis Carroll',y:1871,au:'carroll',acc:'#ff7ad9',bg:'#2b0f3e',pm:'spores',
+ words:{'brillig':"Four o'clock in the afternoon, the time you begin broiling things for dinner. So says Humpty Dumpty.",'slithy':"'Lithe and slimy.' Two words packed into one, like a portmanteau suitcase.",'toves':"Something like badgers, something like lizards and something like corkscrews. They nest under sundials and live on cheese.",'gyre':"To go round and round like a gyroscope.",'gimble':"To make holes like a gimlet.",'wabe':"The grass plot round a sundial. It goes a long way before it and a long way behind it.",'mimsy':"'Flimsy and miserable.' Another portmanteau.",'borogoves':"A thin, shabby-looking bird with its feathers sticking out all round, like a live mop.",'mome':"Short for 'from home': the raths have lost their way.",'raths':"A sort of green pig.",'outgrabe':"Outgribing: something between bellowing and whistling, with a kind of sneeze in the middle.",'frumious':"Fuming plus furious. Carroll explained this one himself, in the preface to The Hunting of the Snark.",'bandersnatch':"A swift creature with snapping jaws. Do not approach. Do not pet.",'vorpal':"Carroll admitted he could not explain this one. It just sounds sharp.",'manxome':"Never defined. Readers guess 'fearsome', 'manly' or 'from the Isle of Man'.",'uffish':"Carroll said: a state of mind when the voice is gruffish, the manner roughish and the temper huffish.",'tulgey':"Never defined. Most readers picture thick, dark and dense.",'whiffling':"An old English word: to blow in puffs, or to waver. It was real before Carroll borrowed it.",'galumphing':"Gallop plus triumphant. Carroll invented it, and it's now in every dictionary.",'frabjous':"Probably fair, fabulous and joyous at once.",'chortled':"Chuckle plus snort. Coined right here, and now a perfectly normal English word."},
+ steps:[
+ {q:"Right. Through the looking-glass we go. Fair warning: in this wood half the words are made up and the other half are lying about it."},
+ {a:"Lewis Carroll. Well, Charles Dodgson; mathematician on weekdays, word-inventor on weekends. Shall we begin? It's just about brillig."},
+ {v:["'Twas brillig, and the slithy toves",'~Did gyre and gimble in the wabe:','All mimsy were the borogoves,','~And the mome raths outgrabe.']},
+ {q:"Go on, click the glowing words. They're alive. They only bite a little. Most of their meanings come from Humpty Dumpty, who is an egg and an expert."},
+ {set:'hero'},
+ {v:['"Beware the Jabberwock, my son!']},
+ {rhyme:'~The jaws that bite, the claws that',ans:'catch!',opts:['catch!','scratch!','ketchup!'],wrong:{'scratch!':"Close, but Carroll's claws catch. Very grabby claws.",'ketchup!':"The claws that ketchup. A condiment monster. Terrifying in a different way."}},
+ {v:['Beware the Jubjub bird, and shun','~The frumious Bandersnatch!"']},
+ {n:'The son',p:'hero',t:"Noted. Beware everything. Got it, Dad. Can I at least have a sword?"},
+ {v:['He took his vorpal sword in hand;','~Long time the manxome foe he sought—']},
+ {find:'#sword',p:"The vorpal sword is stuck somewhere in the Tumtum tree. Find it.",miss:["That's a mushroom. It glows. It is not a weapon.","You've found a tove. It's gyring. Leave it be.","That's a borogove. It's mimsy enough without your help."]},
+ {set:'sword'},
+ {v:['So rested he by the Tumtum tree','~And stood awhile in thought.','And, as in uffish thought he stood,','~The Jabberwock, with eyes of flame,']},
+ {set:'jabber'},
+ {fx:'burble'},
+ {v:['Came whiffling through the tulgey wood,','~And burbled as it came!']},
+ {n:'The Jabberwock',p:'jw',t:"BURBLE."},
+ {q:"It's burbling. That's not good. Burbling is how they warm up. Get ready."},
+ {strike:"One, two! One, two! Strike when the white ring meets the gold."},
+ {set:'slain'},
+ {v:['One, two! One, two! And through and through','~The vorpal blade went snicker-snack!','He left it dead, and with its head','~He went galumphing back.']},
+ {set:'joy'},
+ {v:['"And hast thou slain the Jabberwock?','~Come to my arms, my beamish boy!','O frabjous day! Callooh! Callay!"','~He chortled in his joy.']},
+ {a:"'Chortled' was mine, you know. Chuckle plus snort. It's in the dictionary now. I'm still waiting on 'frabjous'."},
+ {v:["'Twas brillig, and the slithy toves",'~Did gyre and gimble in the wabe:','All mimsy were the borogoves,','~And the mome raths outgrabe.']},
+ {q:"And then everyone went back to gyring. Classic ending. Very circular. Very gyre."}
+ ]},
+{id:'raven',n:'Tale the third',t:'The Raven',a:'Edgar Allan Poe',y:1845,au:'poe',acc:'#ff8a5c',bg:'#141d3a',pm:'embers',
+ words:{'dreary':"Dull and gloomy. Poe's favourite weather, mood and interior decor.",'lore':"Old knowledge, the dusty kind that lives in quaint and curious volumes.",'ember':"A glowing scrap of a dying fire. Here each one casts a little ghost on the floor.",'december':"Bleak, cold, dark early. The perfect month for something to knock.",'pallas':"Pallas Athena, goddess of wisdom. Poe sits a bird of gloom on the head of wisdom itself.",'craven':"A coward. Poe's narrator insists the Raven isn't one. The Raven does not care.",'plutonian':"Of Pluto, the Roman god of the underworld. The Night's shore is not a beach you visit for fun.",'nevermore':"Poe said he chose it for its sound: the long, sonorous 'o' and the hard 'r'. He wrote an essay about it, The Philosophy of Composition."},
+ steps:[
+ {set:'storm'},
+ {q:"Oh dear. Poe. Everyone lower your voice. And your expectations of a happy ending."},
+ {a:"Edgar Allan Poe. Do sit. Mind the bleak December; it's drafty. And don't touch the bust."},
+ {v:['Once upon a midnight dreary, while I pondered, weak and weary,','Over many a quaint and curious volume of forgotten lore—','While I nodded, nearly napping, suddenly there came a tapping,','As of some one gently rapping, rapping at my chamber door.']},
+ {fx:'knock'},
+ {choice:"Someone is tapping at the chamber door. What do you do?",o:[["Open the door","Darkness there, and nothing more. Classic Poe. Cancel the welcome mat."],["Pretend you're not home","Wise. But it's a poem; something will get in anyway."],["Check the window","The window! Now you're thinking like a Poe."]]},
+ {v:['Ah, distinctly I remember it was in the bleak December;','And each separate dying ember wrought its ghost upon the floor.']},
+ {set:'open'},{fx:'thunder'},
+ {v:['Open here I flung the shutter, when, with many a flirt and flutter,','In there stepped a stately Raven of the saintly days of yore;']},
+ {set:'raven'},
+ {v:['Not the least obeisance made he; not a minute stopped or stayed he;','But, with mien of lord or lady, perched above my chamber door—','Perched upon a bust of Pallas just above my chamber door—','~Perched, and sat, and nothing more.']},
+ {q:"It just walked in. No knock, no apology, and it's sitting on Athena's head like a hat."},
+ {v:['"Though thy crest be shorn and shaven, thou," I said, "art sure no craven,','Ghastly grim and ancient Raven wandering from the Nightly shore—','Tell me what thy lordly name is on the Night\'s Plutonian shore!"']},
+ {rhyme:'~Quoth the Raven',ans:'"Nevermore."',opts:['"Nevermore."','"Evermore."','"Caw, I guess."','"Pass the crackers."'],wrong:{'"Evermore."':"Evermore? Far too optimistic. This raven has never been optimistic once.",'"Caw, I guess."':"Too casual. This raven has decorum. Grave and stern decorum.",'"Pass the crackers."':"Wrong bird. That's a parrot. Different poem, different budget."},croak:1},
+ {raven:1},
+ {a:"I chose 'Nevermore' for its sound: the long o, the r. I wrote a whole essay explaining it. People still think I just liked birds."},
+ {fx:'thunder'},{set:'shadow'},
+ {v:['And the Raven, never flitting, still is sitting, still is sitting','On the pallid bust of Pallas just above my chamber door;','And his eyes have all the seeming of a demon\'s that is dreaming,','And the lamp-light o\'er him streaming throws his shadow on the floor;','And my soul from out that shadow that lies floating on the floor','~Shall be lifted—nevermore!']},
+ {q:"Well. That was cheerful. Shall we go somewhere with... sunlight? Trees? Anything without a beak?"}
+ ]},
+{id:'road',n:'Tale the fourth',t:'The Road Not Taken',a:'Robert Frost',y:1916,au:'frost',acc:'#ffd166',bg:'#c97a3a',pm:'leaves',
+ words:{'diverged':"Split apart and went separate ways, like two friends after an argument about directions.",'yellow':"Autumn. The wood has turned gold, and the year is quietly ending.",'undergrowth':"Low shrubs and plants under the trees, where the road bends out of sight.",'wear':"'Wanted wear' means lacked use: in older English, to want something is to be without it.",'trodden':"Walked on. That morning no step had yet trampled the fallen leaves black.",'difference':"Frost wrote this partly to tease his friend Edward Thomas, who always sighed over whichever path they hadn't taken on their walks. Frost called it a tricky poem."},
+ steps:[
+ {q:"Last stop. A yellow wood. No monsters, no ravens. Just a decision. Somehow the scariest one yet."},
+ {a:"Robert Frost. I wrote this to tease a friend, Edward Thomas. On our walks he'd always sigh over whichever path we didn't take."},
+ {v:['Two roads diverged in a yellow wood,','And sorry I could not travel both','And be one traveler, long I stood','And looked down one as far as I could','To where it bent in the undergrowth;']},
+ {q:"There's a signpost. It says '?' and '?'. Helpful. Very New England."},
+ {road:1},
+ {v:['Then took the other, as just as fair,','And having perhaps the better claim,','Because it was grassy and wanted wear;','Though as for that the passing there','Had worn them really about the same,']},
+ {q:"Here's the twist nobody quotes: 'worn them really about the same.' Both roads were equally fine. Shh. Don't tell the motivational posters."},
+ {v:['And both that morning equally lay','In leaves no step had trodden black.','Oh, I kept the first for another day!','Yet knowing how way leads on to way,','I doubted if I should ever come back.']},
+ {set:'dusk'},
+ {v:['I shall be telling this with a sigh','Somewhere ages and ages hence:','Two roads diverged in a wood, and I—']},
+ {rhyme:'I took the one less traveled',ans:'by,',opts:['by,','bye,','pie,'],wrong:{'bye,':"Same sound! Wrong word. Frost is rolling his eyes in a very New England way.",'pie,':"The road less traveled by pie is a bakery. Delicious, but a different poem."}},
+ {v:['And that has made all the difference.']},
+ {a:"Call it a sigh or a joke. Either way, you walked it. That's the difference."},
+ {q:"And that, reader, is the end of the book. Or the start of yours. A poem isn't finished when it's written; it's finished when someone walks into it."}
+ ]}
+];
+
+/* ---------- engine ---------- */
+let sayTok=0,cur=null,advanceFn=null,finishFn=null,lock=false,token=0;
+const dlg=$('#dlg'),verse=$('#verse');
+function onAdvance(){if(lock)return;if(finishFn){const f=finishFn;finishFn=null;f();return}if(advanceFn){const f=advanceFn;advanceFn=null;f()}}
+$('#stage').addEventListener('click',e=>{if(e.target.closest('button,.lw,#hud,.findme'))return;if(strikeFn){strikeFn();return}onAdvance()});
+addEventListener('keydown',e=>{
+  if($('#title').classList.contains('show')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#bStart').click();return}
+  if(e.key===' '||e.key==='Enter'){if(document.activeElement&&document.activeElement.tagName==='BUTTON'&&e.key==='Enter')return;e.preventDefault();if(strikeFn)strikeFn();else onAdvance()}
+  if(/^[1-4]$/.test(e.key)){const b=document.querySelectorAll('#choices .ch')[e.key-1];if(b)b.click()}
+});
+const waitAdv=()=>new Promise(r=>advanceFn=r);
+const norm=t=>t.toLowerCase().replace(/[^a-z\-]/g,'').replace(/^-+|-+$/g,'');
+function ink(n){save.ink+=n;store();$('#inkc').textContent='Ink '+save.ink;$('#inkc').animate([{transform:'scale(1.3)',color:'#fff'},{transform:'none'}],{duration:500})}
+const Q=$('#quillcur');
+function lineHTML(l){const ind=l.startsWith('~');l=l.replace(/^~/,'');return `<p class="${ind?'in':''}">`+l.split(' ').map(w=>{const k=norm(w),lw=cur.words[k]!=null;return `<span class="w${lw?' lw'+(save.words[cur.id+':'+k]?' got':''):''}"${lw?` data-k="${k}" tabindex="0" role="button"`:''}>${esc(w)}</span>`}).join(' ')+'</p>'}
+async function showVerse(lines,keep){
+  hideDlg();
+  if(!keep)verse.innerHTML='';
+  verse.insertAdjacentHTML('beforeend',lines.map(lineHTML).join(''));verse.classList.add('on');
+  sfx.page();
+  const ws=[...verse.querySelectorAll('.w:not(.on)')];let i=0,done=false;
+  Q.style.opacity=1;
+  await new Promise(res=>{
+    const step=()=>{if(done)return;if(i>=ws.length){done=true;res();return}const w=ws[i++];w.classList.add('on');const b=w.getBoundingClientRect();Q.style.left=(b.right)+'px';Q.style.top=(b.top+b.height*.4)+'px';setTimeout(step,w.textContent.length>6?120:85)};
+    finishFn=()=>{done=true;ws.forEach(w=>w.classList.add('on'));res()};step();
+  });
+  finishFn=null;Q.style.opacity=0;
+}
+function hideVerse(){verse.classList.remove('on');verse.querySelectorAll('.w').forEach(w=>w.classList.remove('on'))}
+async function say(who,text,port){
+  const isA=who==='author',isQ=who==='quill';
+  $('#ghost').classList.toggle('on',isA);
+  $('#pt').innerHTML=isA?authorPort(cur.au):PORT[port||who]||PORT.quill;
+  $('#nm').textContent=isA?cur.a:isQ?'Quill':who;
+  const tx=$('#tx');tx.className=isQ?'q':'';tx.textContent='';dlg.classList.add('on');dlg.classList.remove('done');
+  let i=0,done=false;const me=++sayTok;
+  await new Promise(res=>{const st=()=>{if(done)return;if(me!==sayTok){done=true;res();return}i+=2;tx.textContent=text.slice(0,i);if(i>=text.length){done=true;res();return}setTimeout(st,22)};finishFn=()=>{done=true;tx.textContent=text;res()};st()});
+  finishFn=null;dlg.classList.add('done');
+}
+async function talk(who,text,port){await say(who,text,port);await waitAdv()}
+function hideDlg(){dlg.classList.remove('on');$('#ghost').classList.remove('on')}
+function choices(opts){return new Promise(res=>{const c=$('#choices');c.innerHTML=opts.map((o,i)=>`<button class="ch" style="animation-delay:${i*.07}s" data-i="${i}"><span class="k">${i+1}</span>${esc(o)}</button>`).join('');lock=true;
+  c.onclick=e=>{const b=e.target.closest('.ch');if(!b)return;sfx.page();res({i:+b.dataset.i,el:b})}})}
+function clearChoices(){$('#choices').innerHTML='';lock=false}
+function prompt(t){const p=$('#prompt');p.textContent=t||'';p.classList.toggle('on',!!t)}
+function popText(t,x,y){const d=document.createElement('div');d.className='pop';d.textContent=t;d.style.left=x+'px';d.style.top=y+'px';document.body.append(d);setTimeout(()=>d.remove(),1000)}
+function elCenter(sel){const e=document.querySelector('#scene '+sel);if(!e)return{x:W/2,y:H/2};const b=e.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}}
+
+/* living words */
+const tip=$('#tip');let tipT;
+function wordClick(el){
+  const k=el.dataset.k,id=cur.id+':'+k,first=!save.words[id];const b=el.getBoundingClientRect();
+  if(first){save.words[id]=1;el.classList.add('got');verse.querySelectorAll(`[data-k="${k}"]`).forEach(x=>x.classList.add('got'));ink(10);sfx.chime();burst(b.left+b.width/2,b.top+b.height/2,cur.acc,40)}
+  else sfx.note(3);
+  tip.innerHTML=`<b>${esc(el.textContent.replace(/[^A-Za-z\- ']/g,''))}</b>${esc(cur.words[k])}${first?'<br><i>+10 ink · word caught</i>':''}`;
+  tip.classList.add('on');const tw=Math.min(330,W*.86);tip.style.left=Math.max(8,Math.min(W-tw-8,b.left+b.width/2-tw/2))+'px';tip.style.top=Math.min(H-170,b.bottom+12)+'px';
+  clearTimeout(tipT);tipT=setTimeout(()=>tip.classList.remove('on'),5200);
+}
+verse.addEventListener('click',e=>{const l=e.target.closest('.lw');if(l){e.stopPropagation();wordClick(l)}});
+verse.addEventListener('keydown',e=>{const l=e.target.closest('.lw');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();wordClick(l)}});
+
+/* games */
+async function gRhyme(s){
+  hideDlg();
+  const tag=s.rhyme.startsWith('~')?'~':'';
+  const lines=s.pre||[];
+  verse.innerHTML='';verse.insertAdjacentHTML('beforeend',`<p class="${tag?'in':''}">${s.rhyme.replace('~','').split(' ').map(w=>`<span class="w on">${esc(w)}</span>`).join(' ')} <span class="blank w on">&nbsp;?&nbsp;</span></p>`);verse.classList.add('on');
+  let tries=0;const opts=[...s.opts].sort(()=>Math.random()-.5);
+  await say('quill',"Quick! The poem dropped a word. Which one belongs?");
+  while(true){
+    const {i,el}=await choices(opts);const pick=opts[i];
+    if(pick===s.ans){
+      clearChoices();const bl=verse.querySelector('.blank');bl.textContent=s.ans;bl.classList.add('fill');
+      const b=bl.getBoundingClientRect();burst(b.left+b.width/2,b.top+b.height/2,cur.acc,50);s.croak?sfx.croak():sfx.good();
+      if(!tries)ink(25);prompt('');
+      await say('quill',tries?"There it is. Third time's the charm, or the second, I wasn't counting.":"Perfect! +25 ink. You have the ear of a poet. Or at least the earlobe.");
+      await waitAdv();break;
+    }
+    tries++;el.classList.add('bad');sfx.bad();clearChoices();
+    await say('quill',s.wrong[pick]||"Not quite.");await sleep(500);
+  }
+  if(s.after)await showVerse(s.after,true),await waitAdv();
+}
+async function gStars(s){
+  hideDlg();hideVerse();prompt(s.stars);lock=true;
+  const pts=[[50,26],[44,17],[36,20],[37,31],[50,45],[63,31],[64,20],[56,17],[50,26]];
+  const cons=$('#cons');cons.innerHTML='';const els=[];
+  await new Promise(res=>{
+    let k=0;
+    pts.slice(0,8).forEach(([x,y],i)=>{const b=document.createElement('button');b.className='target'+(i?'':' next');b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Star '+(i+1));
+      b.onclick=e=>{e.stopPropagation();if(i!==k){sfx.bad();return}b.classList.remove('next');b.classList.add('lit');sfx.note(k);burst(e.clientX||b.getBoundingClientRect().left+27,e.clientY||b.getBoundingClientRect().top+27,'#fff6c8',18);
+        const [nx,ny]=pts[k+1];cons.insertAdjacentHTML('beforeend',`<line x1="${x}%" y1="${y}%" x2="${nx}%" y2="${ny}%" stroke="#fff6c8" stroke-width="2" opacity=".85" stroke-dasharray="4 6"/>`);
+        k++;els[k]&&els[k].classList.add('next');if(k===8){res()}};
+      $('#stage').append(b);els.push(b)});
+  });
+  sfx.good();ink(20);prompt('');lock=false;await sleep(900);
+  await talk('quill',"A heart! In the sky! Lear, you old romantic. +20 ink.");
+  els.forEach(e=>e.remove());cons.innerHTML='';
+}
+async function gFind(s){
+  hideDlg();hideVerse();prompt(s.p);
+  const t=document.querySelector('#scene '+s.find);t.classList.add('findme');lock=true;let miss=0;
+  await new Promise(res=>{
+    const st=$('#stage');
+    const onMiss=e=>{if(e.target.closest(s.find)||e.target.closest('#hud,button'))return;miss++;sfx.bad();burst(e.clientX,e.clientY,'#888',8);popText('?',e.clientX,e.clientY);if(miss===3)t.classList.add('hint');say('quill',s.miss[(miss-1)%s.miss.length])};
+    st.addEventListener('click',onMiss);
+    t.addEventListener('click',function h(e){e.stopPropagation();t.removeEventListener('click',h);st.removeEventListener('click',onMiss);const c=elCenter(s.find);burst(c.x,c.y,'#ffd76a',60);sfx.good();res()});
+  });
+  t.classList.remove('findme','hint');ink(miss?10:25);prompt('');lock=false;
+  await talk('quill',miss?"Found it! +10 ink, and only a little flailing.":"Found it first try! +25 ink. Eagle eyes. Owl eyes, in this case.");
+}
+let strikeFn=null;
+async function gStrike(s){
+  hideDlg();hideVerse();prompt(s.strike);lock=true;
+  const ar=$('#arena'),ring=ar.querySelector('.r');ar.style.display='block';
+  let hits=0,t0=performance.now(),raf;const calls=['One!','Two!','One!','Two!'];
+  const pos=()=>{const c=elCenter('#heart');ar.style.left=c.x+'px';ar.style.top=c.y+'px'};
+  const loop=()=>{pos();const p=((performance.now()-t0)%1400)/1400,sz=260*(1-p)+10;ring.style.width=ring.style.height=sz+'px';ring.dataset.s=sz;raf=requestAnimationFrame(loop)};loop();
+  await new Promise(res=>{
+    strikeFn=()=>{const sz=+ring.dataset.s,c=elCenter('#heart');
+      if(sz>48&&sz<106){hits++;sfx.hit();burst(c.x,c.y,'#ffd76a',50);burst(c.x,c.y,'#fff',20);popText(calls[hits-1],c.x,c.y-80);$('#stage').classList.remove('shake');void $('#stage').offsetWidth;$('#stage').classList.add('shake');
+        const f=$('#flash');f.animate([{opacity:.5},{opacity:0}],{duration:300});t0=performance.now();if(hits>=4){strikeFn=null;res()}}
+      else{sfx.burble();popText('Burble!',c.x,c.y-80)}};
+    ar.querySelector('button').onclick=e=>{e.stopPropagation();strikeFn&&strikeFn()};
+  });
+  cancelAnimationFrame(raf);ar.style.display='none';const c=elCenter('#heart');popText('Snicker-snack!',c.x,c.y-40);burst(c.x,c.y,cur.acc,120);ink(40);prompt('');lock=false;await sleep(1100);
+}
+async function gRaven(){
+  const qs=[["What is thy lordly name?","Ah. Mr. Nevermore. Lovely to meet you. Charming fellow."],["Will I ever hold Lenore again?","...Too soon. Way too soon. Somebody hug the narrator."],["Is there balm in Gilead?","Not a pharmacist, then."],["Would you like a cracker?","More for me."],["Can you say anything else?","Is that a no, or a demonstration?"],["Will you ever leave?","He's not leaving. He's paying rent in gloom."]];
+  hideVerse();
+  await talk('quill',"Let's interview him. Ask anything. I'm sure he has range.");
+  let asked=0;const left=[...qs];
+  while(true){
+    const opts=left.map(q=>q[0]);if(asked>=3)opts.push('Accept your fate');
+    await say('quill',asked?"Ask him something else. Surely this time...":"What will you ask the Raven?");
+    const {i}=await choices(opts);clearChoices();
+    if(i===left.length)break;
+    const [q,qr]=left.splice(i,1)[0];asked++;
+    sfx.croak();const c=elCenter('.rv');popText('Nevermore.',c.x,c.y+40);document.querySelector('#flash').animate([{opacity:.25},{opacity:0}],{duration:200});
+    await talk('The Raven','"Nevermore."','raven');await talk('quill',qr);
+    if(!left.length)break;
+  }
+  ink(15);
+  await talk('quill',"Six questions, one word. Honestly, it's impressive commitment. +15 ink.");
+}
+async function gRoad(){
+  hideVerse();
+  await say('quill',"Which road will you take? Choose carefully. Or don't. Frost won't judge. Much.");
+  const {i}=await choices(['The grassy road, on the left','The leafy road, on the right']);clearChoices();
+  setState(i?'right':'left');sfx.page();ink(10);
+  await sleep(600);
+  await talk('quill',i?"The leafy one! Crunchy. Bold. I'd have stood there for an hour, personally.":"The grassy one, that wanted wear! A traveller of taste.");
+  await talk('author',"Between us, they were really about the same. I said so in the next stanza. Nobody reads the next stanza.");
+}
+
+async function run(chi){
+  const my=++token;cur=CH[chi];audio();
+  document.documentElement.style.setProperty('--acc',cur.acc);
+  ['#lib','#words','#end','#title'].forEach(s=>$(s).classList.remove('show'));
+  $('#ct').textContent=`${cur.t} · ${cur.a}`;$('#inkc').textContent='Ink '+save.ink;
+  const sc=$('#scene');sc.classList.remove('in');verse.innerHTML='';hideDlg();clearChoices();prompt('');
+  $('#ghost').innerHTML=ghostSVG(cur.au)+`<div class="gn">${esc(cur.a)}</div>`;
+  $('#bn').textContent=`${cur.n}`;$('#bh').textContent=cur.t;$('#ba').textContent=`${cur.a}, ${cur.y}`;$('#banner').classList.add('on');
+  sfx.page();ambient(cur.id);
+  await sleep(400);
+  sc.innerHTML={owl:sceneOwl,jabber:sceneJabber,raven:sceneRaven,road:sceneRoad}[cur.id]();
+  focusX=FOCUS[cur.id]._;camera(true);P=[];pmode=cur.pm;
+  await sleep(2600);if(my!==token)return;
+  $('#banner').classList.remove('on');sc.classList.add('in');$('#hud').classList.add('on');
+  await sleep(900);
+  for(const s of cur.steps){
+    if(my!==token)return;
+    if(s.set){setState(s.set);if(s.set==='storm')storm(my);await sleep(s.set==='sail'||s.set==='land'||s.set==='raven'?1600:400);continue}
+    if(s.fx){if(s.fx==='thunder'){sfx.thunder();lightning()}else sfx[s.fx]();if(s.fx==='knock'){const d=document.querySelector('#scene .door');d&&d.animate([{transform:'translateX(0)'},{transform:'translateX(4px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:300,iterations:3})}await sleep(500);continue}
+    if(s.v){await showVerse(s.v);await waitAdv();continue}
+    if(s.q){await talk('quill',s.q);continue}
+    if(s.a){await talk('author',s.a);continue}
+    if(s.n){await talk(s.n,s.t,s.p);continue}
+    if(s.choice){hideVerse();await say('quill',s.choice);const {i}=await choices(s.o.map(o=>o[0]));clearChoices();await talk('quill',s.o[i][1]);continue}
+    if(s.rhyme){await gRhyme(s);continue}
+    if(s.stars){await gStars(s);continue}
+    if(s.find){await gFind(s);continue}
+    if(s.strike){await gStrike(s);continue}
+    if(s.raven){await gRaven();continue}
+    if(s.road){await gRoad();continue}
+  }
+  if(my!==token)return;
+  hideDlg();hideVerse();finish(chi);
+}
+function lightning(){const f=$('#flash');f.animate([{opacity:0},{opacity:.6},{opacity:0},{opacity:.4},{opacity:0}],{duration:700});document.querySelectorAll('#scene .lt').forEach(l=>l.animate([{opacity:0},{opacity:.9},{opacity:0}],{duration:600}))}
+async function storm(my){while(my===token&&cur.id==='raven'){await sleep(rnd(9000,16000));if(my!==token||lock)continue;lightning();setTimeout(sfx.thunder,300)}}
+function finish(chi){
+  save.done[cur.id]=1;save.open=Math.max(save.open,chi+2);store();
+  const tot=Object.keys(cur.words).length,got=Object.keys(cur.words).filter(k=>save.words[cur.id+':'+k]).length;
+  const last=chi===CH.length-1;
+  $('#ebox').innerHTML=`<div style="opacity:.75">${esc(cur.n)} · complete</div><h2>${esc(cur.t)}</h2>
+   <svg class="sig" viewBox="0 0 600 130"><text x="300" y="92" text-anchor="middle">${esc(cur.a)}</text></svg>
+   <div class="stats"><div><b>${got}/${tot}</b>living words caught</div><div><b>${save.ink}</b>ink collected</div></div>
+   ${last?'<p style="font:italic 20px Spectral,serif;max-width:560px;margin:0 auto 22px">Four poems walked, four poets met, one very tired feather. Thank you for reading out loud, even if it was only in your head.</p>':''}
+   <div class="row">${last?'':`<button class="big" id="eNext">Next tale</button>`}<button class="ghostbtn" id="eLib">Library</button>${got<tot?'<button class="ghostbtn" id="eAgain">Hunt the missing words</button>':''}</div>`;
+  $('#end').classList.add('show');sfx.good();$('#hud').classList.remove('on');
+  $('#eNext')&&($('#eNext').onclick=()=>run(chi+1));$('#eLib').onclick=library;$('#eAgain')&&($('#eAgain').onclick=()=>run(chi));
+}
+
+/* ---------- screens ---------- */
+const EMB={
+  owl:`<rect width="300" height="200" fill="#0b3346"/><circle cx="220" cy="60" r="30" fill="#f6f0cf"/><path d="M0 150q40-14 80 0t80 0 80 0 80 0V200H0z" fill="#0d4b57"/><g transform="translate(150 150) scale(.45)"><path d="M0-28V-250" stroke="#5a3d24" stroke-width="7"/><path d="M6-240Q110-150 12-44Z" fill="#f4ecd2"/><use href="#libOwl" x="-74" y="-78"/><path d="M-190-30H190Q170 40 110 56H-110Q-170 40-190-30Z" fill="#8fc23a"/></g>`,
+  jabber:`<rect width="300" height="200" fill="#2b0f3e"/><circle cx="80" cy="60" r="28" fill="#d9f27a"/><path d="M180 200C170 120 230 90 220 40" stroke="#0b0512" stroke-width="30" fill="none" stroke-linecap="round"/><ellipse cx="196" cy="44" rx="9" ry="5" fill="#ff7a1a"/><ellipse cx="218" cy="40" rx="7" ry="4" fill="#ffb21a"/><path d="M60 180L120 110" stroke="#e8f0ff" stroke-width="6" stroke-linecap="round"/><path d="M52 168l18 14" stroke="#ffd76a" stroke-width="6"/>`,
+  raven:`<rect width="300" height="200" fill="#141d3a"/><rect x="40" y="30" width="80" height="110" fill="#0a1a38" stroke="#2a1a14" stroke-width="8"/><circle cx="96" cy="60" r="12" fill="#cfd8ee"/><path d="M190 150c-6-50 20-90 43-92 24 2 50 40 44 92z" fill="#d8d4cc"/><g transform="translate(238 52) scale(.8)"><path d="M-30 0C-34-30-10-52 16-50C30-48 38-36 36-22L60 16L20 6Z" fill="#05050a"/><path d="M-36 4C-50 30-30 60 0 66L40 58C50 40 40 10 10 0Z" fill="#05050a"/><path d="M-36-30L-60-24L-34-18Z" fill="#2a2a34"/><circle cx="-14" cy="-30" r="3.5" fill="#ffefb0"/></g>`,
+  road:`<rect width="300" height="200" fill="#f0b45a"/><path d="M0 110Q150 80 300 110V200H0z" fill="#9c8a3a"/><path d="M130 200C140 160 150 140 150 120C130 110 100 100 70 90L66 94C100 108 130 120 136 130C130 160 110 180 100 200z" fill="#b5b46e"/><path d="M170 200C160 160 150 140 150 120C170 110 200 100 230 90L234 94C200 108 170 120 164 130C170 160 190 180 200 200z" fill="#e6bf66"/><circle cx="40" cy="60" r="30" fill="#e8a521"/><circle cx="270" cy="56" r="34" fill="#d9822b"/><path d="M40 90v40M270 90v40" stroke="#3a2618" stroke-width="7"/>`
+};
+function library(){
+  token++;ambient('title');clearChoices();hideDlg();prompt('');lock=false;strikeFn=null;$('#arena').style.display='none';document.querySelectorAll('.target').forEach(e=>e.remove());$('#cons').innerHTML='';
+  $('#hud').classList.remove('on');$('#scene').classList.remove('in');pmode='';
+  ['#end','#words','#title'].forEach(s=>$(s).classList.remove('show'));
+  $('#shelf').innerHTML=`<svg width="0" height="0" style="position:absolute"><defs><g id="libOwl">${OWL}</g></defs></svg>`+CH.map((c,i)=>{
+    const tot=Object.keys(c.words).length,got=Object.keys(c.words).filter(k=>save.words[c.id+':'+k]).length,open=i<save.open,dn=save.done[c.id];
+    return `<button class="bk" style="--c:${c.bg}" data-i="${i}" ${open?'':'disabled'}><svg viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">${EMB[c.id]}</svg><div class="bt"><span class="n">${c.n}</span><h3>${esc(c.t)}</h3><span class="a">${esc(c.a)}, ${c.y}</span>
+    <div class="bar"><i style="width:${got/tot*100}%"></i></div><div class="s"><span>${got}/${tot} living words</span><span class="go">${open?(dn?'Read again':'Begin'):'Locked'}</span></div></div></button>`}).join('');
+  $('#lib').classList.add('show');
+}
+$('#shelf').onclick=e=>{const b=e.target.closest('.bk');if(b&&!b.disabled)run(+b.dataset.i)};
+function wordsScreen(){
+  $('#wlist').innerHTML=CH.map(c=>`<h3>${esc(c.t)}</h3><div class="wl">${Object.entries(c.words).map(([k,d])=>{const g=save.words[c.id+':'+k];return `<div class="wi ${g?'':'lock'}"><b>${g?esc(k):'? ? ?'}</b><div>${g?esc(d):'Not caught yet. It is hiding in the poem, glowing.'}</div></div>`}).join('')}</div>`).join('');
+  $('#words').classList.add('show');
+}
+$('#bStart').onclick=()=>{audio();if(AC&&AC.state==='suspended')AC.resume();sfx.page();library()};
+$('#bLib').onclick=e=>{e.stopPropagation();library()};
+$('#bTitle').onclick=()=>{$('#lib').classList.remove('show');$('#title').classList.add('show')};
+$('#bWords').onclick=e=>{e.stopPropagation();wordsScreen()};$('#bWords2').onclick=wordsScreen;$('#bWclose').onclick=()=>$('#words').classList.remove('show');
+function sndIcon(){$('#sw').style.opacity=muted?0:1;$('#bSnd').style.opacity=muted?.55:1}
+$('#bSnd').onclick=e=>{e.stopPropagation();audio();muted=!muted;try{localStorage.setItem('btl-mute',muted?'1':'0')}catch(_){}if(master)master.gain.setTargetAtTime(muted?0:.55,AC.currentTime,.1);sndIcon()};
+sndIcon();
+addEventListener('resize',size);size();tick();
+}
+</script>
+</body>
+</html>
