@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roast Night: Josiah</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Monoton&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--hot:#ff4d2e;--gold:#ffc93c;--pink:#ff3fa4;--ink:#fff6ea;--bg:#1a0b0b;--panel:rgba(22,10,12,.9)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+/* hud */
+#hud{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(#0d0506,rgba(13,5,6,.6));z-index:5;flex-wrap:wrap}
+.therm{flex:1 1 260px;display:flex;align-items:center;gap:10px}
+.therm .lbl{font:13px 'Rubik Mono One',sans-serif;white-space:nowrap}
+.tube{position:relative;flex:1;height:22px;border-radius:99px;background:#2b1416;border:2px solid #4a2326;overflow:hidden}
+.tube i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#ffd6a0,#ff9a3c 40%,#ff4d2e 75%,#5a1a10);transition:width .9s cubic-bezier(.3,1.4,.5,1)}
+.tube .tk{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.25)}
+#done{font:800 15px Nunito;min-width:96px;color:var(--gold)}
+.chip{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.08);font-weight:800;font-size:14px;white-space:nowrap}
+#combo.on{background:var(--hot);animation:throb .6s infinite alternate}
+@keyframes throb{to{transform:scale(1.08)}}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06)}
+
+/* stage */
+#stage{position:relative;flex:1;overflow:hidden}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#jo{position:absolute;bottom:4%;left:58%;transform:translateX(-50%);height:min(78%,520px);aspect-ratio:400/520;z-index:2;transition:filter 1s}
+#jo svg{width:100%;height:100%;overflow:visible}
+#jbody{transform-origin:200px 500px;animation:breathe 3.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scaleY(1.012)}}
+#jo.recoil #jrig{animation:recoil .6s}
+@keyframes recoil{30%{transform:rotate(-7deg) translate(14px,6px)}}
+#jo.shake #jrig{animation:jshake .5s}
+@keyframes jshake{20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+#jo.laugh #jrig{animation:jl .32s 4}
+@keyframes jl{50%{transform:translateY(-8px)}}
+#jrig{transform-origin:200px 480px}
+.sweat{animation:drip 1.6s ease-in infinite}
+@keyframes drip{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(40px);opacity:0}}
+#mic{position:absolute;bottom:4%;left:20%;height:62%;z-index:2}
+#crowd{position:absolute;left:-2%;right:-2%;bottom:-2px;height:24%;z-index:3;pointer-events:none}
+#crowd svg{width:100%;height:100%;display:block}
+.hd{transform-box:fill-box;transform-origin:50% 100%}
+.laughing .hd{animation:bounce .28s ease-in-out infinite alternate}
+@keyframes bounce{to{transform:translateY(-12px) rotate(3deg)}}
+.ooh .hd{animation:lean .5s ease-out forwards}
+@keyframes lean{to{transform:translateY(-6px) scale(1.04)}}
+
+.bub{position:absolute;z-index:6;padding:14px 18px;border-radius:22px;background:#fff6ea;color:#1a0b0b;font-weight:800;box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;transform:scale(.8);transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+.bub.on{opacity:1;transform:none}
+#you{left:4%;top:5%;width:min(560px,58%);font-size:clamp(17px,2.3vw,24px);line-height:1.3;transform-origin:20% 100%}
+#you::after{content:"";position:absolute;left:24%;bottom:-16px;border:16px solid transparent;border-top-color:#fff6ea;border-bottom:0}
+#you .w{opacity:0;transition:opacity .15s}#you .w.on{opacity:1}
+#you .tag{display:block;font:11px 'Rubik Mono One';color:var(--hot);margin-bottom:4px}
+#jsay{right:3%;top:8%;max-width:min(320px,40%);font-size:clamp(15px,1.8vw,19px);background:#ffe066;transform-origin:30% 100%}
+#jsay::after{content:"";position:absolute;left:30%;bottom:-14px;border:14px solid transparent;border-top-color:#ffe066;border-bottom:0}
+#jsay .tag{display:block;font:11px 'Rubik Mono One';color:#a33;margin-bottom:2px}
+.pop{position:absolute;z-index:7;font:clamp(26px,5vw,58px)/1 'Rubik Mono One',sans-serif;color:var(--gold);-webkit-text-stroke:2px #3a0d05;text-shadow:0 6px 0 #3a0d05;pointer-events:none;animation:pop 1.3s forwards;white-space:nowrap}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.3) rotate(-8deg);opacity:0}15%{transform:translate(-50%,-50%) scale(1.2) rotate(3deg);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-110%) scale(1);opacity:0}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
+#stage.shk{animation:jshake .45s}
+
+/* panel */
+#panel{position:relative;z-index:6;background:var(--panel);border-top:2px solid #4a2326;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto}
+#ptitle{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-weight:900}
+#ptitle .mood{display:inline-flex;gap:6px;flex-wrap:wrap}
+.mtag{padding:3px 10px;border-radius:99px;background:var(--pink);font-size:13px}
+.hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
+.card{position:relative;text-align:left;padding:12px 14px 14px;border-radius:16px;border:2px solid #4a2326;background:linear-gradient(160deg,#2c1316,#1c0b0d);font-size:15px;line-height:1.35;transition:transform .2s,border-color .2s;animation:deal .45s both}
+.card:hover,.card:focus-visible{transform:translateY(-5px) rotate(-.6deg);border-color:var(--gold)}
+.card .cat{display:flex;justify-content:space-between;gap:6px;font:11px 'Rubik Mono One';color:var(--gold);margin-bottom:6px}
+.card.match{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink),0 0 24px rgba(255,63,164,.35)}
+.card.match .cat b{color:var(--pink)}
+.card .k{position:absolute;right:10px;bottom:8px;font-size:12px;opacity:.5}
+@keyframes deal{from{opacity:0;transform:translateY(30px) rotate(4deg)}}
+.meter{position:relative;height:56px;border-radius:14px;background:#2b1416;overflow:hidden;border:2px solid #4a2326}
+.meter .z{position:absolute;top:0;bottom:0}
+.meter .n{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 14px #fff}
+.meter .zl{position:absolute;bottom:3px;font:10px 'Rubik Mono One';opacity:.8;transform:translateX(-50%)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.big{min-height:52px;padding:12px 26px;border-radius:99px;border:0;background:var(--hot);font:16px 'Rubik Mono One',sans-serif;box-shadow:0 6px 0 #8a1f0f;transition:transform .1s,box-shadow .1s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #8a1f0f}
+.big.alt{background:#3a1a1e;box-shadow:0 6px 0 #1a0a0c}
+.opt{display:block;width:100%;text-align:left;min-height:48px;padding:10px 16px;margin-top:8px;border-radius:14px;border:2px solid #4a2326;background:#241012;font-weight:700;animation:deal .35s both}
+.opt:hover,.opt:focus-visible{border-color:var(--gold)}
+.opt .k{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;border-radius:7px;background:rgba(255,255,255,.12);font-size:13px}
+.hint{opacity:.7;font-size:14px}
+#hold{position:relative;width:150px;height:150px;border-radius:50%;border:0;background:conic-gradient(var(--gold) calc(var(--p,0)*1%),#2b1416 0);display:grid;place-items:center;font:14px 'Rubik Mono One';touch-action:none}
+#hold span{width:118px;height:118px;border-radius:50%;background:#1c0b0d;display:grid;place-items:center;text-align:center;padding:10px}
+#hold.zone{box-shadow:0 0 0 6px var(--pink),0 0 40px var(--pink)}
+
+/* screens */
+.scr{position:fixed;inset:0;z-index:20;display:none;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#4a1414 0,#1a0b0b 55%,#0b0404)}
+.scr.show{display:block;animation:fade .5s}
+@keyframes fade{from{opacity:0}}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(18px,4vw,44px) 16px 60px}
+.neon{font:clamp(40px,8.5vw,96px)/1 Monoton,cursive;color:#ffd9ee;text-shadow:0 0 6px #fff,0 0 18px var(--pink),0 0 40px var(--pink),0 0 80px var(--pink);margin:0;animation:flick 6s infinite}
+@keyframes flick{0%,92%,100%{opacity:1}93%{opacity:.4}94%{opacity:1}96%{opacity:.6}}
+.vic{font:min(110px,13vw,calc(min(1100px,92vw)*.52/var(--len,6)))/.95 'Rubik Mono One',sans-serif;white-space:nowrap;color:var(--hot);-webkit-text-stroke:2px #fff2;text-shadow:0 8px 0 #5a120a,0 0 50px rgba(255,77,46,.5);margin:8px 0 0;}
+.tgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:30px;align-items:center}
+.tgrid .pv{max-width:400px;justify-self:center;width:100%}
+.lead{font-size:clamp(17px,2vw,20px);max-width:52ch;opacity:.9}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:22px;margin-top:20px}
+.box{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px}
+.box h3{margin:0 0 10px;font:16px 'Rubik Mono One'}
+label{display:block;font-weight:800;margin:12px 0 6px;font-size:14px}
+input[type=text],textarea{width:100%;font:16px Nunito;padding:12px 14px;border-radius:12px;border:2px solid #4a2326;background:#140809;color:var(--ink)}
+textarea{min-height:150px;resize:vertical;line-height:1.4}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:44px;height:44px;border-radius:12px;border:3px solid transparent;background:var(--c)}
+.sw button.sel{border-color:#fff;box-shadow:0 0 0 2px var(--hot)}
+.sw .txt{width:auto;padding:0 14px;background:#2b1416;font-weight:800;font-size:14px}
+.cert{position:relative;max-width:640px;margin:20px auto;padding:28px;border-radius:24px;background:#fff6ea;color:#2a0f0f;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.cert h2{font:clamp(20px,3.5vw,28px) 'Rubik Mono One';margin:0;color:#c2270f}
+.cert .nm{font:900 clamp(34px,6vw,56px)/1.05 Nunito;margin:8px 0;overflow-wrap:anywhere}
+.cert .lv{display:inline-block;padding:8px 18px;border-radius:99px;background:#2a0f0f;color:var(--gold);font:16px 'Rubik Mono One';margin:4px 0 12px}
+.cert q{display:block;font-style:italic;font-weight:700;margin:12px auto;max-width:46ch}
+.stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.stats div{padding:10px 14px;border-radius:14px;background:#f2e2cc;min-width:110px;font-size:13px;font-weight:800}
+.stats b{display:block;font:22px 'Rubik Mono One';color:#c2270f}
+.stamp{position:absolute;right:-10px;top:-18px;transform:rotate(12deg);padding:8px 14px;border:4px solid #c2270f;border-radius:12px;color:#c2270f;font:16px 'Rubik Mono One';background:#fff6ea}
+.center{text-align:center}
+@media (max-width:760px){.vic{font-size:min(13vw,calc(88vw/var(--len,6)))}.tgrid{grid-template-columns:1fr}.tgrid .pv{max-width:240px;order:-1}#jo{left:62%;height:70%}#mic{left:8%;height:50%}#you{width:88%;left:3%;top:3%}#jsay{top:auto;bottom:40%;right:2%;max-width:52%}.therm{flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.1s!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="therm"><span class="lbl">Roast-o-meter</span><div class="tube" aria-label="Roast level"><i id="heat"></i><span class="tk" style="left:25%"></span><span class="tk" style="left:50%"></span><span class="tk" style="left:75%"></span></div><span id="done">Raw</span></div>
+    <span class="chip" id="rnd">Joke 1/8</span>
+    <span class="chip" id="combo">Streak ×1</span>
+    <button class="ib" id="snd" aria-label="Sound on or off">🔊</button>
+  </div>
+  <div id="stage">
+    <svg id="bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <pattern id="brick" width="120" height="60" patternUnits="userSpaceOnUse"><rect width="120" height="60" fill="#5a1f1a"/><path d="M0 0h120M0 30h120M0 60h120M60 0v30M0 30v30M120 30v30" stroke="#2e0e0c" stroke-width="5"/><rect x="6" y="5" width="48" height="20" fill="#6a2620" opacity=".5"/><rect x="66" y="36" width="48" height="20" fill="#4a1814" opacity=".6"/></pattern>
+        <radialGradient id="spot" cx="58%" cy="10%" r="80%"><stop offset="0" stop-color="#fff1c8" stop-opacity=".55"/><stop offset=".45" stop-color="#ffcf7a" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <linearGradient id="cur" x1="0" x2="1"><stop offset="0" stop-color="#5c0a14"/><stop offset=".3" stop-color="#9a1424"/><stop offset=".6" stop-color="#6a0c18"/><stop offset="1" stop-color="#a8182a"/></linearGradient>
+        <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".5" stop-color="#000" stop-opacity="0"/></linearGradient>
+        <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="1600" height="900" fill="url(#brick)"/>
+      <g id="neon" filter="url(#glow)" class="flk"><text x="800" y="150" text-anchor="middle" font-family="Monoton" font-size="96" fill="#ffd9ee" stroke="#ff3fa4" stroke-width="3">ROAST NIGHT</text><path d="M560 190h480" stroke="#ff3fa4" stroke-width="5"/></g>
+      <path d="M0 0h260c-30 200 30 500-40 900H0z" fill="url(#cur)"/><path d="M1600 0h-260c30 200-30 500 40 900h220z" fill="url(#cur)"/>
+      <path d="M60 0c0 300 40 600 0 900M150 0c10 300-20 600 20 900M1450 0c0 300-40 600 0 900M1540 0c-10 300 20 600-20 900" stroke="#3a0610" stroke-width="10" fill="none" opacity=".6"/>
+      <rect y="700" width="1600" height="200" fill="#3a2215"/><path d="M0 700h1600" stroke="#1a0e08" stroke-width="10"/><path d="M0 760h1600M0 830h1600" stroke="#2a180e" stroke-width="3"/>
+      <rect width="1600" height="900" fill="url(#dark)"/>
+      <rect width="1600" height="900" fill="url(#spot)"/>
+      <ellipse cx="930" cy="745" rx="300" ry="40" fill="#fff1c8" opacity=".12"/>
+    </svg>
+    <svg id="mic" viewBox="0 0 120 400" aria-hidden="true"><path d="M60 120V390M20 395h80" stroke="#c9c2bd" stroke-width="8" stroke-linecap="round"/><path d="M60 120l18-30" stroke="#c9c2bd" stroke-width="6"/><rect x="66" y="40" width="34" height="62" rx="17" fill="#2a2a2e" transform="rotate(30 83 71)"/><g transform="rotate(30 83 71)"><rect x="66" y="40" width="34" height="34" rx="17" fill="#8a8a92"/><path d="M70 50h26M70 58h26M70 66h26" stroke="#555" stroke-width="2"/></g></svg>
+    <div id="jo"></div>
+    <div id="crowd"></div>
+    <canvas id="fx"></canvas>
+    <div class="bub" id="you"></div>
+    <div class="bub" id="jsay"></div>
+    <div id="flash"></div>
+  </div>
+  <div id="panel"><div id="ptitle"></div><div id="pbody"></div></div>
+</div>
+
+<section class="scr show" id="title">
+  <div class="wrap">
+    <div class="tgrid">
+      <div>
+        <p class="neon">Roast Night</p>
+        <h1 class="vic" id="tname">Josiah</h1>
+        <p class="lead">Eight jokes. One stool. A crowd that wants blood (the friendly kind). Pick your burns, nail the timing, block his weak comebacks and cook <span class="nmx">Josiah</span> all the way to <b>well done</b>.</p>
+        <div class="row"><button class="big" id="go">Start the roast</button><button class="big alt" id="setup">Customize</button></div>
+        <p class="hint" style="margin-top:14px">Keys: 1–3 pick · Space delivers · all in good fun</p>
+      </div>
+      <div class="pv" id="tjo"></div>
+    </div>
+  </div>
+</section>
+
+<section class="scr" id="cfg">
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between"><h2 class="neon" style="font-size:clamp(30px,5vw,52px)">Green room</h2><button class="big" id="cfgDone">Save &amp; back</button></div>
+    <div class="set">
+      <div class="box">
+        <h3>Who's in the hot seat</h3>
+        <label for="nm">Name</label><input type="text" id="nm" maxlength="20" autocomplete="off">
+        <label>Skin</label><div class="sw" id="swSkin"></div>
+        <label>Hair</label><div class="sw" id="swHair"></div>
+        <label>Hair colour</label><div class="sw" id="swHc"></div>
+        <label>Hoodie</label><div class="sw" id="swHood"></div>
+        <label>Extras</label><div class="sw" id="swX"></div>
+      </div>
+      <div class="box">
+        <h3>Inside jokes</h3>
+        <p class="hint" style="margin:0">One roast per line. Use {name} where his name goes. The crowd always loves an inside joke.</p>
+        <label for="cj">Your roasts</label>
+        <textarea id="cj" placeholder="{name} once got lost in his own driveway."></textarea>
+        <div class="row center" style="justify-content:center"><div id="cpv" style="width:220px"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="scr" id="end"><div class="wrap" id="endb"></div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.random()*a.length|0];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- settings ---------- */
+const DEF={name:'Josiah',skin:1,hair:0,hc:0,hood:0,glasses:0,cap:0,custom:''};
+let cfg={...DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem('roast-cfg')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('roast-cfg',JSON.stringify(cfg))}catch(e){}};
+const SKIN=['#f6d6bd','#e0ac7e','#b07850','#7a4a2c','#4e2e1c'];
+const HC=['#1b1110','#4a2a16','#a8652a','#e6c070','#d8d8d8','#2f5fd0'];
+const HOOD=['#2f6fe0','#e0442f','#1f9e6a','#7b45c8','#2a2a30','#f0a020'];
+const HAIR=['Short','Curly','Buzz','Swoop','Bald'];
+const N=()=>cfg.name.trim()||'Josiah';
+
+/* ---------- Josiah drawing ---------- */
+function hairPath(h,c){
+  if(h===0)return `<path d="M112 140c-6-70 40-104 92-104s98 30 92 104c-8-30-30-52-50-56-30 14-70 16-100 8-20 10-30 26-34 48z" fill="${c}"/>`;
+  if(h===1){let s='';for(let i=0;i<15;i++){const a=Math.PI*(1.02+i/15*.96),x=200+Math.cos(a)*86,y=135+Math.sin(a)*84;s+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${26}" fill="${c}"/>`}return s+`<ellipse cx="200" cy="70" rx="78" ry="40" fill="${c}"/>`}
+  if(h===2)return `<path d="M118 130c0-56 36-86 82-86s82 30 82 86c-20-24-50-34-82-34s-62 10-82 34z" fill="${c}" opacity=".85"/>`;
+  if(h===3)return `<path d="M108 150c-14-80 44-118 110-110 50 6 84 42 76 96-20-36-60-48-96-44 10-12 14-20 10-30-30 26-70 44-100 88z" fill="${c}"/>`;
+  return `<path d="M130 92q70-40 140 0" stroke="#fff" stroke-width="6" opacity=".25" fill="none"/>`;
+}
+function joSVG(id){
+  const sk=SKIN[cfg.skin],hc=HC[cfg.hc],hd=HOOD[cfg.hood];
+  return `<svg viewBox="0 0 400 520" role="img" aria-label="${esc(N())} sitting on a stool">
+<g id="${id}rig">
+ <g stroke="#2a1a12" stroke-width="10" stroke-linecap="round"><path d="M150 430l-20 88M250 430l20 88M140 490h120"/></g>
+ <ellipse cx="200" cy="430" rx="80" ry="16" fill="#5a3a24"/><ellipse cx="200" cy="426" rx="80" ry="14" fill="#7a5034"/>
+ <path d="M150 410c-20 30-40 60-44 100h40c6-30 20-56 40-80zM250 410c20 30 40 60 44 100h-40c-6-30-20-56-40-80z" fill="#2c3e66"/>
+ <ellipse cx="124" cy="512" rx="30" ry="10" fill="#f2f2f2"/><ellipse cx="276" cy="512" rx="30" ry="10" fill="#f2f2f2"/>
+ <g id="${id}body">
+  <path d="M110 420c-12-80 0-150 40-180h100c40 30 52 100 40 180z" fill="${hd}"/>
+  <path d="M150 240c10 30 90 30 100 0" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="16"/>
+  <path d="M182 262v40M218 262v40" stroke="#f4f4f4" stroke-width="4" stroke-linecap="round"/>
+  <path d="M150 360h100v40h-100z" fill="rgba(0,0,0,.15)" rx="10"/>
+  <path d="M120 270c-30 40-40 100-20 150 10 10 30 6 34-6-10-40-4-90 10-120zM280 270c30 40 40 100 20 150-10 10-30 6-34-6 10-40 4-90-10-120z" fill="${hd}" stroke="rgba(0,0,0,.18)" stroke-width="3"/>
+  <circle cx="116" cy="420" r="18" fill="${sk}"/><circle cx="284" cy="420" r="18" fill="${sk}"/>
+  <rect x="182" y="212" width="36" height="34" fill="${sk}"/>
+  <g id="${id}head">
+   <circle cx="114" cy="140" r="18" fill="${sk}"/><circle cx="286" cy="140" r="18" fill="${sk}"/>
+   <ellipse cx="200" cy="135" rx="88" ry="92" fill="${sk}"/>
+   ${hairPath(cfg.hair,hc)}
+   <ellipse class="blush" cx="146" cy="168" rx="20" ry="11" fill="#ff5a5a" opacity="0"/><ellipse class="blush" cx="254" cy="168" rx="20" ry="11" fill="#ff5a5a" opacity="0"/>
+   <g class="face"></g>
+   ${cfg.glasses?`<g fill="rgba(255,255,255,.15)" stroke="#1a1a1a" stroke-width="5"><rect x="140" y="118" width="50" height="38" rx="12"/><rect x="210" y="118" width="50" height="38" rx="12"/><path d="M190 132h20M140 130l-24-6M260 130l24-6"/></g>`:''}
+   ${cfg.cap?`<path d="M108 106c0-60 40-82 92-82s92 22 92 82z" fill="${hd}"/><path d="M200 106h130c6 0 6 14-4 16H200z" fill="${hd}" stroke="rgba(0,0,0,.25)" stroke-width="3"/><circle cx="200" cy="26" r="7" fill="rgba(0,0,0,.25)"/>`:''}
+   <g class="sweat" style="opacity:0"><path d="M290 96q8 14 0 20q-8-6 0-20z" fill="#8fd8ff"/></g>
+   <g class="sweat" style="opacity:0;animation-delay:.8s"><path d="M112 110q7 12 0 18q-7-6 0-18z" fill="#8fd8ff"/></g>
+  </g>
+ </g>
+</g></svg>`;
+}
+const FACES={
+  smug:`<path d="M148 114l30 4M222 118l30-4" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><ellipse cx="166" cy="138" rx="9" ry="10" fill="#1a0e08"/><ellipse cx="234" cy="138" rx="9" ry="10" fill="#1a0e08"/><circle cx="169" cy="134" r="3" fill="#fff"/><circle cx="237" cy="134" r="3" fill="#fff"/><path d="M174 188q30 16 56-6" stroke="#5a1a10" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M198 150q-6 16 4 18" stroke="rgba(0,0,0,.25)" stroke-width="4" fill="none"/>`,
+  wince:`<path d="M146 120l32-10M222 110l32 10" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><path d="M152 140l26-6M222 134l26 6" stroke="#1a0e08" stroke-width="7" stroke-linecap="round"/><path d="M170 192h60" stroke="#5a1a10" stroke-width="7" stroke-linecap="round"/><path d="M176 186v12M190 186v12M204 186v12M218 186v12" stroke="#fff" stroke-width="3"/><path d="M198 150q-6 16 4 18" stroke="rgba(0,0,0,.25)" stroke-width="4" fill="none"/>`,
+  shock:`<path d="M146 104l32 6M222 110l32-6" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><circle cx="166" cy="138" r="16" fill="#fff"/><circle cx="234" cy="138" r="16" fill="#fff"/><circle cx="166" cy="140" r="7" fill="#1a0e08"/><circle cx="234" cy="140" r="7" fill="#1a0e08"/><ellipse cx="200" cy="196" rx="18" ry="22" fill="#5a1a10"/><ellipse cx="200" cy="206" rx="10" ry="8" fill="#ff7a8a"/>`,
+  laugh:`<path d="M146 112l32-4M222 108l32 4" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><path d="M152 142q14-14 28 0M220 142q14-14 28 0" stroke="#1a0e08" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M166 178h68q-4 40-34 40t-34-40z" fill="#5a1a10"/><path d="M170 180h60v8h-60z" fill="#fff"/><ellipse cx="200" cy="206" rx="14" ry="8" fill="#ff7a8a"/>`,
+  cry:`<path d="M146 116l32-8M222 108l32 8" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><path d="M152 142q14-14 28 0M220 142q14-14 28 0" stroke="#1a0e08" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M164 150q-4 30 2 50M236 150q4 30-2 50" stroke="#8fd8ff" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M166 178h68q-4 40-34 40t-34-40z" fill="#5a1a10"/><path d="M170 180h60v8h-60z" fill="#fff"/>`,
+  bored:`<path d="M146 122h32M222 122h32" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><path d="M152 138h28M220 138h28" stroke="#1a0e08" stroke-width="5"/><path d="M154 140a12 8 0 0 0 24 0M222 140a12 8 0 0 0 24 0" fill="#1a0e08"/><path d="M180 194h40" stroke="#5a1a10" stroke-width="7" stroke-linecap="round"/>`,
+  talk:`<path d="M146 108l32 8M222 116l32-8" stroke="#2a1a12" stroke-width="7" stroke-linecap="round"/><ellipse cx="166" cy="140" rx="9" ry="10" fill="#1a0e08"/><ellipse cx="234" cy="140" rx="9" ry="10" fill="#1a0e08"/><path d="M176 184q24 26 48 0z" fill="#5a1a10"/>`
+};
+function face(f,root='#jo'){const g=document.querySelector(root+' .face');if(g)g.innerHTML=FACES[f]}
+
+/* ---------- crowd ---------- */
+function crowdSVG(){
+  let s='';const cols=['#120607','#1a0a0b','#0d0405'];
+  for(let row=0;row<2;row++)for(let i=0;i<22;i++){
+    const x=i*76+(row?38:0)+rnd(-10,10),y=row?150:110,r=rnd(30,40),c=cols[(i+row)%3];
+    const hair=Math.random()<.4?`<ellipse cx="${x}" cy="${y-r*.6}" rx="${r*1.05}" ry="${r*.6}" fill="${c}"/>`:'';
+    s+=`<g class="hd" style="animation-delay:${rnd(0,.3).toFixed(2)}s;animation-duration:${rnd(.22,.34).toFixed(2)}s">${hair}<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><path d="M${x-r*1.6} ${y+r*2.6}q${r*1.6}-${r*2.4} ${r*3.2} 0z" fill="${c}"/></g>`;
+  }
+  return `<svg viewBox="0 0 1600 220" preserveAspectRatio="xMidYMax slice">${s}</svg>`;
+}
+
+/* ---------- roasts ---------- */
+const DECK=[
+['Style',"{n} dresses like his mirror owes him money and he's avoiding eye contact."],
+['Style',"{n}'s outfit looks like it was picked by a group chat that secretly hates him."],
+['Style',"{n} has two looks: 'just woke up' and 'just woke up, but in a hoodie.'"],
+['Gaming',"{n} blames lag so often, his internet provider sends him sympathy cards."],
+['Gaming',"{n}'s K/D ratio is so low it qualifies for financial aid."],
+['Gaming',"{n} rage-quits so fast the loading screen hasn't finished loading."],
+['Texting',"{n} replies 'lol' to everything. You could say your house is on fire. 'lol.'"],
+['Texting',"{n} takes three business days to answer a text, then sends 'wym'."],
+['Texting',"{n}'s voice notes are four minutes long and the point shows up in minute three."],
+['Cooking',"{n}'s signature dish is cereal, and he still found a way to burn it."],
+['Cooking',"{n} set off the smoke alarm making toast. The smoke alarm is now in therapy."],
+['Cooking',"{n} calls instant ramen 'a recipe' and adds a garnish of hope."],
+['Gym',"{n} treats the gym like a museum. He looks at everything and touches nothing."],
+['Gym',"{n}'s warm-up is the whole workout. Then he posts about it."],
+['Gym',"{n}'s jump shot has the arc of a disappointing firework."],
+['Late',"{n} said 'five more minutes' in 2019. He's still on minute four."],
+['Late',"{n} is always 'on the way'. Scientists think he left in the Stone Age."],
+['Late',"{n}'s alarm has more snoozes than a hibernating bear."],
+['Music',"{n} sings in the car like nobody can hear him. The neighbours' cats can hear him."],
+['Music',"{n}'s playlist has forty songs and thirty-eight of them are the same song."],
+['Driving',"{n} drives like the GPS is a suggestion and the brakes are a rumour."],
+['Driving',"{n} parallel parks by feel. Mostly the feel of other cars."],
+['Ego',"{n} walks in like the main character. He's the guy holding the door in the background."],
+['Ego',"{n} has the confidence of a man who has never once been right."],
+['Money',"{n}'s wallet holds more receipts than money, and the receipts are for snacks."],
+['Money',"{n} always says 'I'll get the next one.' There has never been a next one."]
+];
+const CATS=[...new Set(DECK.map(d=>d[0]))];
+const COMEBACKS=[
+ {j:"Oh yeah? Your jokes are so old they get a pension!",o:[["Older than your last haircut? Impossible.",2],["Uh... no they're not.",0],["Classics never die. Unlike your phone battery.",1]]},
+ {j:"I'm not even mad. I'm laughing. Inside. Deeply.",o:[["Inside is the only place anyone laughs at YOUR jokes.",2],["That's... healthy?",0],["Take your time, the crowd's not going anywhere.",1]]},
+ {j:"You're only roasting me 'cause you're jealous!",o:[["Yeah, kinda.",0],["Jealous of what? Your sleep schedule? Name one thing.",2],["Jealous of the fire brigade's free time when you cook? Never.",1]]},
+ {j:"Hold on. I'm texting my lawyer.",o:[["Please don't sue me.",0],["Your lawyer's still waiting on your reply from last year.",2],["Your lawyer is your mom, bro.",1]]},
+ {j:"At least I didn't pay to watch this!",o:[["You didn't pay for anything. Ever. Ask the receipts.",2],["Fair point honestly.",0],["Neither did the crowd, and they're having more fun than you.",1]]}
+];
+const RX={
+ 2:["WHY would you say that in public?!","I'm calling my mom.","...okay that's actually fair.","My therapist is gonna hear about this.","I'm not crying, the spotlight is hot!","Delete that. Delete that from everyone's memory."],
+ 1:["Okay, okay. Cheap shot.","Wow. WOW.","That one tickled. A little.","I've heard worse. From you. Last week."],
+ 0:["Was that supposed to be a joke?","I've been roasted harder by a toaster.","*yawns professionally*","Somebody check if the mic is on."]
+};
+const INTROS=["I'm not scared. I moisturize.","Bring it. I've survived group chats.","Let's go. I've got thick skin and thicker hoodies."];
+
+/* ---------- audio ---------- */
+let AC,master,bgT,muted=false;try{muted=localStorage.getItem('roast-mute')==='1'}catch(e){}
+function audio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}master=AC.createGain();master.gain.value=muted?0:.6;master.connect(AC.destination)}
+let NB;const nbuf=()=>{if(NB)return NB;NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NB};
+function noise(t,dur,type,f,vol,q=1){const s=AC.createBufferSource();s.buffer=nbuf();const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl);fl.connect(g);g.connect(master);s.start(t,Math.random()*.5);s.stop(t+dur+.02);return fl}
+function osc(t,f,dur,type,vol,f2){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
+const S={
+ rim(){if(!AC)return;const t=AC.currentTime;osc(t,210,.18,'sine',.5,120);osc(t+.16,180,.2,'sine',.45,110);noise(t+.32,.25,'highpass',1800,.5);noise(t+.32,1.2,'highpass',7000,.18)},
+ laugh(k){if(!AC)return;const t=AC.currentTime,v=Math.round(4+k*16);
+  for(let i=0;i<v;i++){const st=t+rnd(0,.5),f=rnd(140,420),n=Math.round(rnd(3,7)),gap=rnd(.14,.22);
+   for(let h=0;h<n;h++){const tt=st+h*gap,o=AC.createOscillator(),bp=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f*(1-h*.03),tt);bp.type='bandpass';bp.frequency.value=rnd(700,1100);bp.Q.value=3;g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.05*(.6+k*.4)/Math.sqrt(v/6),tt+.02);g.gain.exponentialRampToValueAtTime(.001,tt+gap*.8);o.connect(bp);bp.connect(g);g.connect(master);o.start(tt);o.stop(tt+gap)}}
+  if(k>.5)S.clap(k)},
+ clap(k){if(!AC)return;const t=AC.currentTime;for(let i=0;i<120*k;i++)noise(t+rnd(0,2.2),.05,'bandpass',rnd(900,2400),rnd(.05,.12),1.5)},
+ ooh(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<10;i++){const o=AC.createOscillator(),bp=AC.createBiquadFilter(),g=AC.createGain(),f=rnd(160,320);o.type='sawtooth';o.frequency.setValueAtTime(f*1.25,t);o.frequency.exponentialRampToValueAtTime(f*.8,t+1.1);bp.type='bandpass';bp.frequency.value=450;bp.Q.value=4;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045,t+.15);g.gain.exponentialRampToValueAtTime(.001,t+1.3);o.connect(bp);bp.connect(g);g.connect(master);o.start(t);o.stop(t+1.4)}},
+ crickets(){if(!AC)return;const t=AC.currentTime;for(let c=0;c<4;c++)for(let i=0;i<3;i++)osc(t+c*.5+i*.06,4400,.04,'sine',.06)},
+ boom(){if(!AC)return;const t=AC.currentTime;osc(t,90,1.4,'sine',.9,30);noise(t,1.2,'lowpass',400,.8);noise(t,.3,'highpass',3000,.3)},
+ card(){if(!AC)return;noise(AC.currentTime,.12,'bandpass',3000,.25,.8)},
+ tick(){if(!AC)return;osc(AC.currentTime,1200,.05,'square',.04)},
+ sizzle(){if(!AC)return;noise(AC.currentTime,1.4,'highpass',4000,.14)}
+};
+function music(on){
+  clearInterval(bgT);if(!on||!AC)return;
+  const bass=[43,47,50,52,53,52,50,47, 48,52,55,57,55,52,50,47],mf=m=>440*2**((m-69)/12);let i=0;const beat=60/112;
+  bgT=setInterval(()=>{const t=AC.currentTime+.05;for(let b=0;b<4;b++){const tt=t+b*beat;osc(tt,mf(bass[i++%16]),beat*.9,'triangle',.11);noise(tt+beat*.5,.08,'highpass',6000,.05);if(b%2)noise(tt,.12,'bandpass',2500,.05)}
+    if(i%8===0)[60,64,67,71].forEach((n,j)=>osc(t+j*.02,mf(n+(i%16?5:0)),2.4,'sine',.025))},beat*4000);
+}
+
+/* ---------- particles ---------- */
+const cv=$('#fx'),cx=cv.getContext('2d');let P=[],W=0,H=0;
+function size(){const r=$('#stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+function confetti(n=140){for(let i=0;i<n;i++)P.push({x:rnd(0,W),y:rnd(-H*.4,0),vx:rnd(-1.5,1.5),vy:rnd(1,4),r:rnd(4,9),a:rnd(0,6),c:pick(['#ffc93c','#ff3fa4','#ff4d2e','#7fe3ff','#fff']),l:300,k:'c'})}
+function fire(x,y,n=30){for(let i=0;i<n;i++)P.push({x:x+rnd(-30,30),y,vx:rnd(-1,1),vy:-rnd(1.5,4),r:rnd(6,14),c:pick(['#ffc93c','#ff8a2e','#ff4d2e']),l:rnd(30,60),k:'f'})}
+function smoke(x,y){P.push({x:x+rnd(-50,50),y,vx:rnd(-.3,.3),vy:-rnd(.6,1.4),r:rnd(10,22),c:'rgba(70,60,60,',l:rnd(70,120),k:'s'})}
+let heatV=0;
+function loop(){
+  cx.clearRect(0,0,W,H);
+  const jb=$('#jo').getBoundingClientRect(),sb=$('#stage').getBoundingClientRect(),hx=jb.left-sb.left+jb.width/2,hy=jb.top-sb.top+jb.height*.08;
+  if(heatV>55&&Math.random()<(heatV-50)/120)smoke(hx,hy);
+  if(heatV>=100&&Math.random()<.35)fire(hx,hy+10,1);
+  P=P.filter(p=>p.l-->0&&p.y<H+30);
+  for(const p of P){p.x+=p.vx;p.y+=p.vy;
+    if(p.k==='c'){p.a+=.1;p.vy+=.02;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);cx.restore()}
+    else if(p.k==='f'){p.r*=.96;cx.globalAlpha=Math.min(1,p.l/30);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.28);cx.fill();cx.globalAlpha=1}
+    else{p.r+=.35;cx.fillStyle=p.c+(Math.min(.35,p.l/200))+')';cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.28);cx.fill()}}
+  requestAnimationFrame(loop);
+}
+
+/* ---------- UI helpers ---------- */
+const LEVELS=[[0,'Raw'],[25,'Rare'],[50,'Medium'],[75,'Medium-well'],[100,'Well done'],[130,'Charcoal']];
+const level=h=>LEVELS.filter(l=>h>=l[0]).pop()[1];
+function setHeat(h){heatV=h;$('#heat').style.width=Math.min(100,h)+'%';$('#done').textContent=level(h);
+  document.querySelectorAll('#jo .blush').forEach(b=>b.setAttribute('opacity',Math.min(.75,h/110).toFixed(2)));
+  document.querySelectorAll('#jo .sweat').forEach(b=>b.style.opacity=h>30?1:0);
+  $('#jo').style.filter=h>=100?'drop-shadow(0 0 24px #ff4d2e) brightness(.92)':h>75?'drop-shadow(0 0 12px rgba(255,77,46,.5))':''}
+function anim(c){const j=$('#jo');j.classList.remove('recoil','shake','laugh');void j.offsetWidth;j.classList.add(c)}
+function crowd(c,ms=2200){const e=$('#crowd');e.classList.remove('laughing','ooh');void e.offsetWidth;e.classList.add(c);setTimeout(()=>e.classList.remove(c),ms)}
+function popup(t,x=50,y=45){const d=document.createElement('div');d.className='pop';d.textContent=t;d.style.left=x+'%';d.style.top=y+'%';$('#stage').append(d);setTimeout(()=>d.remove(),1300)}
+function flash(o=.6){$('#flash').animate([{opacity:o},{opacity:0}],{duration:350})}
+function shakeStage(){const s=$('#stage');s.classList.remove('shk');void s.offsetWidth;s.classList.add('shk')}
+let jT;
+async function jsay(t,f='talk',ms=2600){face(f);const b=$('#jsay');b.innerHTML=`<span class="tag">${esc(N())}</span>${esc(t)}`;b.classList.add('on');clearTimeout(jT);jT=setTimeout(()=>b.classList.remove('on'),ms);await sleep(Math.min(ms,1800))}
+async function yousay(text,tag='You'){const b=$('#you');const ws=text.split(' ');b.innerHTML=`<span class="tag">${esc(tag)}</span>`+ws.map(w=>`<span class="w">${esc(w)}</span>`).join(' ');b.classList.add('on');const sp=[...b.querySelectorAll('.w')];for(const s of sp){s.classList.add('on');await sleep(Math.max(45,90-sp.length))}}
+const hideYou=()=>$('#you').classList.remove('on');
+const panel=(t,h)=>{$('#ptitle').innerHTML=t;$('#pbody').innerHTML=h};
+let keyH=null;
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(keyH&&keyH(e))e.preventDefault()});
+
+/* ---------- game ---------- */
+let G,run=0;
+function deckBuild(){
+  const d=DECK.map(([c,t])=>({c,t}));
+  cfg.custom.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,40).forEach(t=>d.push({c:'Inside joke',t:/\{name\}/i.test(t)?t.replace(/\{name\}/gi,'{n}'):t}));
+  return shuffle(d);
+}
+const fill=t=>t.replace(/\{n\}/g,N());
+function chooseCard(mood){
+  return new Promise(res=>{
+    const ins=G.deck.filter(c=>c.c==='Inside joke'),hand=[];
+    if(ins.length&&Math.random()<.6)hand.push(ins[0]);
+    const m=G.deck.find(c=>mood.includes(c.c)&&!hand.includes(c));if(m)hand.push(m);
+    for(const c of G.deck){if(hand.length>=3)break;if(!hand.includes(c))hand.push(c)}
+    shuffle(hand);
+    panel(`Pick your burn <span class="mood">The crowd wants: ${mood.map(m=>`<span class="mtag">${esc(m)}</span>`).join('')}</span>`,
+      `<div class="hand">${hand.map((c,i)=>{const mt=mood.includes(c.c)||c.c==='Inside joke';return `<button class="card${mt?' match':''}" style="animation-delay:${i*.08}s" data-i="${i}"><div class="cat"><span>${esc(c.c)}</span>${mt?'<b>Crowd fav ×1.5</b>':''}</div>${esc(fill(c.t))}<span class="k">${i+1}</span></button>`}).join('')}</div>`);
+    S.card();
+    const go=i=>{keyH=null;const c=hand[i];G.deck.splice(G.deck.indexOf(c),1);res(c)};
+    $('#pbody').onclick=e=>{const b=e.target.closest('.card');if(b)go(+b.dataset.i)};
+    keyH=e=>{if(/^[1-3]$/.test(e.key)&&hand[e.key-1]){go(e.key-1);return true}};
+  });
+}
+function timing(round){
+  return new Promise(res=>{
+    const perf=Math.max(7,13-round*.8),good=Math.max(22,34-round*1.6),c=rnd(35,65);
+    panel(`Nail the timing <span class="hint">stop the needle in the gold</span>`,
+     `<div class="meter"><div class="z" style="left:${c-good/2}%;width:${good}%;background:rgba(255,77,46,.45)"></div><div class="z" style="left:${c-perf/2}%;width:${perf}%;background:var(--gold)"></div><span class="zl" style="left:${c}%">Perfect</span><div class="n" id="ndl"></div></div>
+      <div class="row"><button class="big" id="dlv">Deliver it (Space)</button><span class="hint">Faster every joke. Perfect hits build a streak.</span></div>`);
+    let x=0,dir=1,raf,last=performance.now(),stopped=false;const sp=55+round*9;
+    const n=$('#ndl');
+    const step=now=>{const dt=(now-last)/1000;last=now;x+=dir*sp*dt;if(x>100){x=100;dir=-1}if(x<0){x=0;dir=1}n.style.left=x+'%';raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
+    const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(raf);keyH=null;const d=Math.abs(x-c);res(d<=perf/2?2:d<=good/2?1:0)};
+    $('#dlv').onclick=stop;$('#dlv').focus({preventScroll:true});keyH=e=>{if(e.key===' '||e.key==='Enter'){stop();return true}};
+  });
+}
+function options(title,opts){
+  return new Promise(res=>{
+    panel(title,opts.map((o,i)=>`<button class="opt" style="animation-delay:${i*.07}s" data-i="${i}"><span class="k">${i+1}</span>${esc(o)}</button>`).join(''));
+    const go=i=>{keyH=null;res(i)};
+    $('#pbody').onclick=e=>{const b=e.target.closest('.opt');if(b)go(+b.dataset.i)};
+    keyH=e=>{if(/^[1-9]$/.test(e.key)&&opts[e.key-1]){go(e.key-1);return true}};
+  });
+}
+async function roast(i){
+  const mood=shuffle([...CATS]).slice(0,2);
+  $('#rnd').textContent=`Joke ${i+1}/8`;
+  face('smug');
+  const card=await chooseCard(mood);
+  const q=await timing(i);
+  panel('','');
+  const line=fill(card.t);
+  await yousay(line);
+  await sleep(250);S.rim();
+  const match=mood.includes(card.c)||card.c==='Inside joke';
+  G.streak=q===2?G.streak+1:0;
+  const mult=[.55,1.1,1.9][q]*(match?1.5:1)*(1+Math.max(0,G.streak-1)*.25);
+  const pts=Math.round(9*mult);
+  G.heat+=pts;G.jokes++;if(q===2)G.perfect++;
+  if(!G.best||pts>G.best.p)G.best={t:line,p:pts};
+  $('#combo').textContent=`Streak ×${Math.max(1,G.streak)}`;$('#combo').classList.toggle('on',G.streak>1);
+  if(q===2){S.laugh(1);crowd('laughing',2600);anim('recoil');flash(.35);shakeStage();popup(pick(['DESTROYED','COOKED','SIZZLE!','OHHHH!','FLAWLESS']));face('shock');setTimeout(()=>face(pick(['cry','wince'])),700)}
+  else if(q===1){S.laugh(.45);crowd('laughing',1500);anim('shake');popup(pick(['Nice!','Ouch!','Toasty']),50,40);face('wince')}
+  else{S.crickets();popup('*crickets*',50,40);face('bored')}
+  if(match&&q)setTimeout(()=>popup('Crowd fav!',70,62),400);
+  if(G.streak>1)setTimeout(()=>popup(`Streak ×${G.streak}`,30,62),600);
+  if(G.heat>=75)S.sizzle();
+  setHeat(G.heat);
+  await sleep(1300);hideYou();
+  await jsay(pick(RX[q]),q===2?'cry':q===1?'wince':'smug');
+  await sleep(500);
+}
+async function comeback(){
+  const cb=G.cbs.pop();
+  anim('shake');await jsay(cb.j,'talk',3400);S.ooh();crowd('ooh',1400);popup('He fires back!',50,40);
+  const opts=shuffle(cb.o.map(o=>o));
+  const i=await options(`Counter it <span class="hint">pick the sharpest comeback</span>`,opts.map(o=>o[0]));
+  const [t,s]=opts[i];panel('','');
+  await yousay(t,'Comeback');await sleep(300);
+  if(s===2){S.rim();S.laugh(.9);crowd('laughing',2400);anim('recoil');popup('REVERSED!');G.heat+=12;face('shock')}
+  else if(s===1){S.laugh(.4);crowd('laughing',1200);popup('Blocked',50,40);G.heat+=6;face('wince')}
+  else{S.crickets();popup('Fumbled...',50,40);G.heat=Math.max(0,G.heat-6);face('laugh');anim('laugh')}
+  setHeat(G.heat);await sleep(1300);hideYou();
+  await jsay(s===2?pick(["...I walked into that.","The crowd didn't need to cheer that loud.","Okay, you win that one."]):s===1?"Hmph. Whatever.":"HA! Get off the stage!",s===2?'wince':s===1?'smug':'laugh');
+  await sleep(400);
+}
+function micdrop(){
+  return new Promise(res=>{
+    panel(`Finish him <span class="hint">hold to charge, release in the pink</span>`,`<div class="row" style="justify-content:center"><button id="hold" aria-label="Hold to charge the mic drop"><span>HOLD<br>to drop the mic</span></button></div>`);
+    const b=$('#hold');let p=0,raf,held=false,done=false;
+    const tick=()=>{if(held){p+=1.25;if(p>100)p=0}b.style.setProperty('--p',p);b.classList.toggle('zone',p>=82&&p<=97);raf=requestAnimationFrame(tick)};tick();
+    const down=e=>{e&&e.preventDefault();if(!done)held=true};
+    const up=()=>{if(!held||done)return;held=false;done=true;cancelAnimationFrame(raf);keyH=null;res(p>=82&&p<=97)};
+    b.addEventListener('pointerdown',down);addEventListener('pointerup',up,{once:false});b.addEventListener('pointercancel',up);
+    keyH=e=>{if(e.key===' '){if(e.type==='keydown'&&!held)down();return true}};
+    addEventListener('keyup',function k(e){if(e.key===' '){removeEventListener('keyup',k);up()}});
+  });
+}
+async function play(){
+  const my=++run;audio();if(AC&&AC.state==='suspended')AC.resume();
+  G={heat:0,jokes:0,perfect:0,streak:0,best:null,deck:deckBuild(),cbs:shuffle([...COMEBACKS])};
+  document.querySelectorAll('.scr').forEach(s=>s.classList.remove('show'));
+  $('#jo').innerHTML=joSVG('j');face('smug');setHeat(0);$('#combo').textContent='Streak ×1';$('#combo').classList.remove('on');size();
+  music(true);panel('','');
+  await yousay(`Ladies and gentlemen... tonight's victim... give it up for ${N().toUpperCase()}!`,'Host');S.clap(.8);crowd('laughing',2000);await sleep(1600);hideYou();
+  await jsay(pick(INTROS),'smug',2600);await sleep(500);
+  for(let i=0;i<8;i++){
+    if(my!==run)return;
+    await roast(i);
+    if(G.heat>=100)break;
+    if(i%2===1&&i<7)await comeback();
+  }
+  if(my!==run)return;
+  let drop=false;
+  if(G.heat>=100){
+    popup('WELL DONE!',50,40);S.sizzle();
+    drop=await micdrop();panel('','');
+    if(drop){S.boom();flash(.9);shakeStage();G.heat+=30;popup('MIC DROP');confetti(220)}else{S.boom();G.heat+=10;popup('Mic... dropped-ish');confetti(80)}
+    setHeat(G.heat);S.laugh(1);crowd('laughing',3500);anim('laugh');face('cry');
+    await sleep(1600);
+    await jsay("...okay. That was good. I'm going to go stand in the rain now.",'cry',3000);
+  }else{
+    await jsay("Is that it? I barely broke a sweat. Medium at BEST.",'smug',3000);S.crickets();
+  }
+  await sleep(900);
+  await yousay(`But for real, give it up for ${N()}: the only guy who'd sit through all that and still buy everyone fries after. Probably.`,'Host');
+  S.clap(1);crowd('laughing',2500);face('laugh');anim('laugh');await sleep(3000);hideYou();music(false);
+  end(drop);
+}
+const VERDICT={'Raw':"Still mooing. He'll be telling everyone he won.",'Rare':"Lightly singed. He'll bring this up at Thanksgiving.",'Medium':"Pink in the middle. A respectable sear.",'Medium-well':"So close to done. You could smell it.",'Well done':"Cooked through. Nobody's ordering seconds.",'Charcoal':"Carbonised. Dental records needed."};
+function end(drop){
+  const lv=level(G.heat),n=N();
+  $('#endb').innerHTML=`<div class="cert">${G.heat>=100?'<div class="stamp">CERTIFIED</div>':''}
+   <h2>Official roast report</h2><div class="nm">${esc(n)}</div><div class="lv">${esc(lv)}</div>
+   <p style="margin:0;font-weight:700">${esc(VERDICT[lv])}</p>
+   <div class="stats"><div><b>${G.heat}°</b>roast heat</div><div><b>${G.perfect}/${G.jokes}</b>perfect hits</div><div><b>${drop?'Yes':'No'}</b>mic dropped</div></div>
+   ${G.best?`<div style="font:12px 'Rubik Mono One';color:#c2270f">Best burn</div><q>${esc(G.best.t)}</q>`:''}
+   <div id="cjo" style="width:150px;margin:6px auto 0"></div></div>
+   <div class="row" style="justify-content:center"><button class="big" id="again">Roast him again</button><button class="big alt" id="copy">Copy the report</button><button class="big alt" id="menu">Menu</button></div><p class="center hint" id="copied"></p>`;
+  $('#cjo').innerHTML=joSVG('c');face(G.heat>=100?'cry':'smug','#cjo');
+  $('#end').classList.add('show');if(G.heat>=100)setTimeout(()=>confetti(160),300);
+  $('#again').onclick=play;$('#menu').onclick=menu;
+  $('#copy').onclick=async()=>{const txt=`🔥 ROAST NIGHT REPORT 🔥\n${n}: ${lv} (${G.heat}°)\n${VERDICT[lv]}\nPerfect hits: ${G.perfect}/${G.jokes} · Mic drop: ${drop?'yes':'no'}${G.best?`\nBest burn: "${G.best.t}"`:''}`;
+    try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied. Go send it to the group chat.'}catch(e){$('#copied').textContent='Copy was blocked here; screenshot the report instead.'}};
+}
+function menu(){run++;keyH=null;music(false);document.querySelectorAll('.scr').forEach(s=>s.classList.remove('show'));$('#title').classList.add('show');$('#tjo').innerHTML=joSVG('t');face('smug','#tjo');document.querySelectorAll('#tname,.nmx').forEach(e=>e.textContent=N());$('#tname').style.setProperty('--len',Math.max(5,N().length))}
+
+/* ---------- customize ---------- */
+function swatches(){
+  const mk=(el,arr,key,isText)=>{$(el).innerHTML=arr.map((v,i)=>isText?`<button class="txt${cfg[key]===i?' sel':''}" data-i="${i}">${v}</button>`:`<button style="--c:${v}" class="${cfg[key]===i?'sel':''}" data-i="${i}" aria-label="${key} ${i+1}"></button>`).join('');
+    $(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg[key]=+b.dataset.i;swatches();prev()}};
+  mk('#swSkin',SKIN,'skin');mk('#swHair',HAIR,'hair',1);mk('#swHc',HC,'hc');mk('#swHood',HOOD,'hood');
+  $('#swX').innerHTML=`<button class="txt${cfg.glasses?' sel':''}" data-k="glasses">Glasses</button><button class="txt${cfg.cap?' sel':''}" data-k="cap">Cap</button>`;
+  $('#swX').onclick=e=>{const b=e.target.closest('button');if(!b)return;cfg[b.dataset.k]=cfg[b.dataset.k]?0:1;swatches();prev()};
+}
+function prev(){$('#cpv').innerHTML=joSVG('p');face('smug','#cpv')}
+$('#setup').onclick=()=>{$('#title').classList.remove('show');$('#cfg').classList.add('show');$('#nm').value=cfg.name;$('#cj').value=cfg.custom;swatches();prev()};
+$('#nm').oninput=e=>cfg.name=e.target.value.slice(0,20);
+$('#cj').oninput=e=>cfg.custom=e.target.value.slice(0,4000);
+$('#cfgDone').onclick=()=>{saveCfg();$('#cfg').classList.remove('show');menu()};
+$('#go').onclick=play;
+const sndIcon=()=>$('#snd').textContent=muted?'🔇':'🔊';sndIcon();
+$('#snd').onclick=()=>{audio();muted=!muted;try{localStorage.setItem('roast-mute',muted?'1':'0')}catch(e){}if(master)master.gain.value=muted?0:.6;sndIcon()};
+
+$('#crowd').innerHTML=crowdSVG();
+addEventListener('resize',size);size();loop();menu();
+}
+</script>
+</body>
+</html>
