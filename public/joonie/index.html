@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Joonie's">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ff6fae">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Choose and Date Your Joonie's</title>
 <meta name="claude:search" content="A retro pixel dating-sim visual novel. You play Bernice, walk a chibi around a tiny pixel town each day, and choose which of three Joonie twins to spend time with: sweet Hubby Joonie, flirty possessive Daddy Joonie, or rude-but-secretly-caring Mean Joonie. Pastel pink visual-novel text boxes, a love-note word game each evening, and three endings at a lantern festival.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -826,5 +833,6 @@ const start=d=>{if(d&&d.S&&d.S.phase&&d.S.phase!=="done"){S=d.S;resume()}else ti
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
+<script>if("serviceWorker"in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}</script>
 </body>
 </html>
